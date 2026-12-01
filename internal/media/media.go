@@ -18,7 +18,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 )
 
 const (
@@ -143,12 +142,11 @@ func validID(id string) bool {
 // HasFreeSpace reports whether dir's filesystem keeps at least MinFreeDisk
 // free after writing need more bytes.
 func HasFreeSpace(dir string, need int64) bool {
-	var st syscall.Statfs_t
-	if err := syscall.Statfs(dir, &st); err != nil {
+	free, err := freeBytes(dir)
+	if err != nil {
 		// Unknown: do not block uploads on a stat failure.
 		return true
 	}
-	free := int64(st.Bavail) * int64(st.Bsize)
 	return free-need >= MinFreeDisk
 }
 
@@ -160,21 +158,20 @@ func firstLine(b []byte) string {
 	return s
 }
 
-// run executes an ffmpeg/ffprobe command at the lowest CPU priority and makes
-// it the OOM killer's first target, so memory pressure kills the encoder and
-// never the web server or Postgres. stdout is returned; stderr is folded into
+// run executes an ffmpeg/ffprobe command at the lowest CPU priority and, on
+// Linux, makes it the OOM killer's first target, so memory pressure kills the
+// encoder and never the web server or Postgres (see lowPriorityCommand and
+// afterStart in the platform files). stdout is returned; stderr is folded into
 // the error.
 func run(ctx context.Context, name string, args ...string) ([]byte, error) {
-	cmdArgs := append([]string{"-n", "19", name}, args...)
-	cmd := exec.CommandContext(ctx, "nice", cmdArgs...)
+	cmd := lowPriorityCommand(ctx, name, args...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	// nice execs the tool in place, so the pid is the encoder's.
-	_ = os.WriteFile(fmt.Sprintf("/proc/%d/oom_score_adj", cmd.Process.Pid), []byte("1000"), 0)
+	afterStart(cmd)
 	if err := cmd.Wait(); err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
