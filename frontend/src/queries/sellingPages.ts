@@ -5,6 +5,9 @@ import {
 } from "@tanstack/react-query";
 import { queryClient } from "./queryClient";
 import type { TSellingPage, TSellingPageResult, TSellingPagesListResult } from "./type";
+import { HttpError } from "./httpError";
+
+export { HttpError };
 
 export const SellingPageQueryKeys = {
     all: () => ["sellingPages"] as const,
@@ -143,9 +146,9 @@ export const removeSellingPageMediaOpts = (id: string) =>
 
 async function jsonFetch<T>(url: string, init: RequestInit, fallbackMsg: string): Promise<T> {
     const response = await fetch(url, init);
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
     if (response.status < 200 || response.status >= 300) {
-        throw new Error(data.error || data.message || fallbackMsg);
+        throw new HttpError(data.error || data.message || fallbackMsg, response.status);
     }
     return data as T;
 }

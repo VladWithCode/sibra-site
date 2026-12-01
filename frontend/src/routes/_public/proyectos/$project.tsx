@@ -1,831 +1,673 @@
-import { trackPixel } from '@/lib/metaPixel';
-import { Button } from '@/components/ui/button';
-import { Carousel, CarouselContent, CarouselItem } from '@/components/ui/carousel';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { checkProjectAccess, getProjectBySlugOpts, getProjectDocsOpts, getProjectsOpts } from '@/queries/projects';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowRight, ChevronDown, ChevronUp, CircleX, ImageIcon, MapPin, StarIcon, TrendingUp, VerifiedIcon } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { AssociateAuthenticationSchema } from '@/components/projects/associateAuthSchema';
-import type { authAssociatesFormType } from '@/components/projects/associateAuthSchema';
-import type { TProject, TProjectAmenity, TProjectAssociate, TProjectCheckAccessResult, TProjectDoc } from '@/queries/type';
-import { toast } from 'sonner';
-import { PalapaIcon, PlaygroundIcon, PoolIcon } from '@/components/icons/icons';
-import { cn } from '@/lib/utils';
-import { MDash } from '@/components/util';
-import { ProjectImage } from '@/components/Image';
-import { ProjectSectionBlock } from '@/components/projects/ProjectSectionBlock';
-import { AnimatePresence, motion } from 'motion/react';
-import { DynamicIcon } from 'lucide-react/dynamic';
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { createFileRoute, notFound } from "@tanstack/react-router";
+import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "motion/react";
+import {
+    ArrowRight,
+    BadgeCheck,
+    ChevronDown,
+    FileText,
+    Images,
+    KeyRound,
+    MapPin,
+    Maximize2,
+    Star,
+    TrendingUp,
+} from "lucide-react";
+import { DynamicIcon, iconNames, type IconName } from "lucide-react/dynamic";
+import { trackPixel } from "@/lib/metaPixel";
+import { formatArea, waLink } from "@/lib/siteFormat";
+import { uploadSrc } from "@/lib/terrenos";
+import {
+    checkProjectAccess,
+    getProjectBySlugOpts,
+    getProjectDocsOpts,
+} from "@/queries/projects";
+import { createQuote } from "@/queries/quotes";
+import { HttpError } from "@/queries/httpError";
+import type { TProject, TProjectAssociate, TProjectSection, TQuote } from "@/queries/type";
+import { SitePage } from "@/components/site/SitePage";
+import { PageHero, SectionTitle } from "@/components/site/PageHero";
+import { Gallery, type GalleryItem } from "@/components/site/Gallery";
+import { PlanViewer } from "@/components/site/PlanViewer";
+import { LeadForm } from "@/components/site/LeadForm";
+import { ERROR_TEXT, TextField } from "@/components/site/Field";
+import { FadeImage, Reveal } from "@/components/site/ui";
+import { PalapaIcon, PlaygroundIcon, PoolIcon } from "@/components/icons/icons";
 
-const APPEAL_ICONS = [VerifiedIcon, TrendingUp, MapPin, StarIcon] as const;
-
-export const Route = createFileRoute('/_public/proyectos/$project')({
-    component: RouteComponent,
+export const Route = createFileRoute("/_public/proyectos/$project")({
+    component: ProjectPage,
     loader: async ({ context, params }) => {
-        await context.queryClient.ensureQueryData(getProjectBySlugOpts(params.project));
+        try {
+            return await context.queryClient.ensureQueryData(
+                getProjectBySlugOpts(params.project),
+            );
+        } catch (err) {
+            if (err instanceof HttpError && err.status === 404) throw notFound();
+            throw err;
+        }
     },
-})
+    head: ({ loaderData }) => ({
+        meta: [
+            {
+                title: loaderData?.project
+                    ? `${loaderData.project.name} | Sibra Inmobiliaria`
+                    : "Proyecto | Sibra",
+            },
+            { name: "description", content: loaderData?.project?.summary?.slice(0, 155) ?? "" },
+        ],
+    }),
+});
 
-function RouteComponent() {
-    const { project } = Route.useParams();
-    const { data, status, error } = useSuspenseQuery(getProjectBySlugOpts(project))
+const SALES_PHONE = "6181941145";
 
-    const projectId = data?.project?.id;
+function ProjectPage() {
+    const { project: slug } = Route.useParams();
+    const { data } = useSuspenseQuery(getProjectBySlugOpts(slug));
+    const p = data.project;
+
     useEffect(() => {
-        if (!projectId) return;
         trackPixel("ViewContent", {
-            content_ids: [projectId],
+            content_ids: [p.id],
             content_type: "product",
             content_category: "proyecto",
-            content_name: data.project.name,
+            content_name: p.name,
         });
-    }, [projectId]);
+    }, [p.id]);
 
-    if (status === "error") {
-        return <ProjectFetchError error={error} />
-    }
-
-    const projectData = data.project
+    const photos = useMemo<GalleryItem[]>(
+        () =>
+            [p.main_img, ...(p.gallery ?? [])]
+                .filter(Boolean)
+                .filter((f, i, all) => all.indexOf(f) === i)
+                .map((f) => ({ id: f, src: uploadSrc(f) })),
+        [p.main_img, p.gallery],
+    );
+    const sections = (p.sections ?? []).filter(
+        (s) => s.title.trim() || s.body.trim() || s.image.trim(),
+    );
 
     return (
-        <main>
-            <section className="relative w-full flex items-end overflow-hidden">
-                <div className="absolute inset-0 z-0">
-                    <img
-                        className="w-full h-full object-cover transform scale-105"
-                        src={projectData.main_img ? `/static/uploads/${projectData.main_img}` : "/sample.webp"}
-                        alt={`Imagen principal del proyecto ${projectData.name}`}
-                    />
-                    <div className="absolute inset-0 bg-linear-to-t from-surface-container to-65% to-surface-container/0"></div>
-                </div>
-                <div className="relative z-10 xl:max-w-7xl mx-auto p-6 md:px-12 xl:px-24 2xl:px-0 pt-60 pb-32 w-full">
-                    <div className="flex flex-col md:items-end xl:items-start justify-between gap-8">
-                        <div className="space-y-6">
-                            <h1 className="max-w-full text-5xl md:text-8xl text-white font-semibold leading-none text-shadow-lg">
-                                {projectData.name}
-                            </h1>
-                            {projectData.location && (
-                                <div className="flex items-center gap-3 text-white">
-                                    <MapPin className="text-current" />
-                                    <p className="font-medium">{projectData.location}</p>
-                                </div>
-                            )}
-                        </div>
-                        <Link
-                            className="flex items-center gap-6 bg-sbr-blue text-on-primary p-2 px-8 mr-auto rounded-sm"
-                            to={"#contacto" as any}
-                        >
-                            <span>Obtener una cita</span>
-                            <ArrowRight className="stroke-2" />
-                        </Link>
-                    </div>
-                </div>
-            </section>
+        <SitePage hero>
+            <PageHero
+                variant="photo"
+                image={p.main_img ? uploadSrc(p.main_img) : "/proyectos.jpg"}
+                tall
+                eyebrow={p.location ? `Desarrollo · ${p.location}` : "Desarrollo"}
+                title={p.name}
+                sub={p.quote || undefined}
+                aside={<FactsCard p={p} />}
+            >
+                <a href="#contacto" className="btn btn-green h-13 px-7 text-base">
+                    Agenda una visita <ArrowRight className="size-4" />
+                </a>
+                {photos.length > 1 && (
+                    <a href="#galeria" className="btn btn-glass h-13 px-6 text-base">
+                        <Images className="size-4" /> Ver galería
+                    </a>
+                )}
+            </PageHero>
 
-            <section className="bg-surface-container relative z-20">
-                <div className="max-w-7xl mx-auto px-6 md:px-12 xl:px-24 2xl:px-0 md:pt-12 -translate-y-20">
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 items-center *:h-full">
-                        <div className="flex flex-col items-start md:items-start bg-surface border-l-4 border-sbr-blue-light p-3 rounded-sm shadow-md">
-                            <span className="text-on-surface-variant/80 text-xs uppercase tracking-widest mb-3">Superficie Total</span>
-                            <p className="text-3xl font-headline font-bold text-primary">
-                                {projectData.total_area > 0 ? `${projectData.total_area.toLocaleString("es-MX")} m²` : <MDash />}
-                            </p>
-                            <p className="text-on-surface-variant/60 text-sm mt-1">Terreno Arquitectónico Premium</p>
-                        </div>
-                        <div className="flex flex-col items-start md:items-start bg-surface border-l-4 border-sbr-blue-light p-3 rounded-sm shadow-md">
-                            <span className="text-on-surface-variant/60 text-xs uppercase tracking-widest mb-3">Disponibilidad</span>
-                            <p className="text-3xl font-headline font-bold text-primary">
-                                {projectData.lot_count > 0 ? `${projectData.available_lots}/${projectData.lot_count} Lotes` : <MDash />}
-                            </p>
-                        </div>
-                        {/* <div className="md:px-8 flex flex-col items-center md:items-start"> */}
-                        {/*     <span className="text-on-surface-variant font-label text-xs uppercase tracking-widest mb-2">Proyección de Inversión</span> */}
-                        {/*     <p className="text-3xl font-headline font-bold text-primary">18.4% ROI</p> */}
-                        {/*     <p className="text-on-surface-variant/60 text-sm mt-1">Ganancias de Capital Anuales Proyectadas</p> */}
-                        {/* </div> */}
-                    </div>
-                </div>
-            </section>
-
-            <section className="py-12 md:py-24 lg:py-32 bg-surface-container">
-                <div className="max-w-7xl mx-auto px-6 md:px-12 xl:px-24 2xl:px-0 grid grid-cols-1 lg:grid-cols-12 gap-16 items-center">
-                    <div className="lg:col-span-7 space-y-8">
-                        <span className="text-primary/60 font-medium tracking-tight text-sm uppercase mb-3 block">La Filosofía</span>
-                        {projectData.quote && (
-                            <h2 className="text-3xl font-bold text-on-surface tracking-tighter leading-tight">
-                                {projectData.quote}
-                            </h2>
-                        )}
-                        {projectData.summary && (
-                            <div className="space-y-6 text-on-surface-variant leading-relaxed">
-                                {projectData.summary.split(/\n{2,}/).map((paragraph, i) => (
-                                    <p key={i}>{paragraph}</p>
-                                ))}
-                            </div>
-                        )}
-                        <div className="mt-12 flex items-center gap-8">
-                            <div className="flex -space-x-4">
-                                <img className="w-14 h-14 rounded-full border-4 border-surface" data-alt="portrait of a senior male architect with glasses looking professional" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAiRdAJYXGhzTQEAZuyq0WDHfrocxsABDfB7TQauXfgMdGmlmsnW0LUJ6IIWeTTinUX7uWAKXq3eTXTNkEfvLSFYnR_N5lAVDJe_lYTKb7gKuwbllzmhpvJg5gJJJE__XDoIEvwbisFuoOoPxip-npkklNuWqcfr3vL2v2WtcfaxXbieaFgv_ywPbjIIupAM6vjUHUZjW0U6IID1OVg6gWdUQEKUZfW7G2ZvP8o8XhWnD8zbb87QuBj7dzOe1YJ7Q09D43hIL4mHPQ" />
-                                <img className="w-14 h-14 rounded-full border-4 border-surface" data-alt="portrait of a professional female urban planner in a business suit" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBEmUnXF1_Sf1Urhu_etYTQkfE8kQ6IXV3ZM4u0aydPYNaCHRfj6dA3roitc_wqg1EsaF0hVZ85gNBXC7SwYvmGAP718SdWtUC4n6Wi5CSFeyA4CVF0S-5AQ_kfXr4edysPUILUm08Pnt6wrmo94_QTsh-IMuT9jAr5hdy5I8AIw6Ju3vhRVOTwAZ_kK7qf1NRIeo7m4_LqHTpRQg9PI8Bsg4pQIZe8Y8JuNHHlP-M7oSdWNeQOBuNyUvglN_QYnIV7nsbLijbMdMA" />
-                            </div>
-                            <div>
-                                <p className="font-headline font-bold text-on-surface">Diseño Curado por Sibra.mx</p>
-                                <p className="text-sm text-on-surface-variant">Arquitectos Principales y Curadores Urbanos</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div className="lg:col-span-5 relative">
-                        <div className="aspect-[4/5] bg-surface-container-high rounded-xl overflow-hidden shadow-2xl">
-                            <img className="w-full h-full object-cover" data-alt="Detailed close up of premium limestone textures and glass intersections in a modern tropical villa" src={projectData.quote_img ? `/static/uploads/${projectData.quote_img}` : "https://lh3.googleusercontent.com/aida-public/AB6AXuBiehPqWG-qIbWnxcXsFQX0Xes38qXMrgZJ5DiYOjABD63oCA96upYb25zlmBt10wjBU_HDPZVHiU9DSnwd4PPeIr3UI5dM1QxyitXl3gJvgWmabR4zUq4r1Lf6jpboVyJARyL7JmcPTqrs79iYT-_h4gEsIr2Bs0i2XqFNGrGSGGjgQLJYj06Gc2C-FNs8h_CqJgGdrSCJU7lrPouu4ocP7wObMeBIKPIBrFcZzVdHUDZ1lyqAT9Krr7Dd4JEHs7O9lg5PIlD65yE"} />
-                        </div>
-                        {projectData.lot_count > 0 && (
-                            <div className="absolute -bottom-8 -left-8 bg-primary p-8 text-white rounded-lg shadow-xl hidden md:block">
-                                <p className="text-4xl font-headline font-black">{projectData.lot_count}</p>
-                                <p className="text-xs uppercase tracking-widest font-bold">Lotes Totales</p>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </section>
-
-            {projectData.sections && projectData.sections.length > 0 && (
-                <section className="bg-surface py-12 md:py-24 lg:py-32">
-                    <div className="mx-auto max-w-7xl space-y-20 px-6 md:px-12 xl:px-24 2xl:px-0 lg:space-y-32">
-                        {projectData.sections.map((s) => (
-                            <ProjectSectionBlock key={s.id} section={s} />
-                        ))}
-                    </div>
-                </section>
-            )}
-
-            <section className="py-12 md:pb-24 lg:py-32 bg-surface-container-low overflow-hidden">
-                <div className="max-w-7xl mx-auto px-6 md:px-12 2xl:px-0 mb-16">
-                    <h2 className="text-3xl font-headline font-bold text-on-surface tracking-tighter mb-4 text-center">Descripción General del Plan Maestro</h2>
-                    <p className="text-on-surface-variant/60 text-center max-w-2xl mx-auto">Distribuciones estratégicamente distribuidas diseñadas para máxima privacidad y ventilación.</p>
-                </div>
-                <div className="max-w-7xl mx-auto px-6 xl:px-24 2xl:px-0 relative">
-                    <div className="grid grid-cols-1 lg:grid-cols-6 gap-4">
-                        <div className="lg:col-span-4 bg-surface-container-lowest rounded-2xl overflow-hidden aspect-video shadow-sm border border-outline-variant/10 relative">
-                            {projectData.availability_img ? (
-                                <ProjectImage
-                                    projName={projectData.name}
-                                    src={projectData.availability_img}
-                                    className="w-full h-full object-cover opacity-80"
-                                />
-                            ) : (
-                                <div className="w-full h-full flex items-center justify-center text-on-surface-variant/60 text-sm">
-                                    Plano de disponibilidad próximamente
-                                </div>
-                            )}
-                        </div>
-                        <div className="col-span-2">
-                            <AmenitiesCarousel projectData={projectData} />
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <section className="py-12 md:py-24 lg:py-32 bg-surface space-y-6 md:space-y-12">
-                <div className="max-w-7xl flex flex-col md:flex-row justify-between md:items-end gap-6 px-6 md:px-12 xl:px-24 2xl:px-0 mx-auto">
-                    <div>
-                        <h2 className="text-3xl font-bold text-on-surface tracking-tighter mb-4">Galería Arquitectónica</h2>
-                        <p className="text-on-surface-variant/60">Un viaje visual a través del alma del desarrollo.</p>
-                    </div>
-                </div>
-                <div className="max-w-7xl md:px-3 lg:px-12 xl:px-24 2xl:px-0 mx-auto">
-                    <ProjectGallery projectData={projectData} />
-                </div>
-            </section>
-
-            {projectData.appeal_list && projectData.appeal_list.length > 0 && (
-                <section className="py-12 bg-surface-container-low">
-                    <div className="max-w-7xl mx-auto px-8 md:px-12 xl:px-24 2xl:px-0">
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                            {projectData.appeal_list.map((item, i) => {
-                                const Icon = APPEAL_ICONS[i % APPEAL_ICONS.length];
-                                return (
-                                    <div
-                                        key={item.id}
-                                        className="bg-surface-container-lowest p-10 rounded-2xl border border-outline-variant/10 hover:shadow-2xl transition-all duration-500 group"
-                                    >
-                                        <div className="w-14 h-14 signature-gradient rounded-xl flex items-center justify-center text-white mb-8 group-hover:-translate-y-2 transition-transform duration-300">
-                                            <Icon />
-                                        </div>
-                                        <h3 className="text-xl font-headline font-bold text-on-surface mb-4">{item.name}</h3>
-                                        <p className="text-on-surface-variant/60 leading-relaxed">{item.description}</p>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </div>
-                </section>
-            )}
-
-            <section className="bg-surface-container px-6 md:px-12 py-12 md:py-24 lg:py-32 space-y-6 lg:space-y-12">
-                <div className="space-y-3 md:text-center">
-                    <h2 className="text-3xl">Portal de Propietarios</h2>
-                    <p className="text-current/60">
-                        Accede a los documentos actualizados del proyecto y revisa si tienes algún saldo pendiente.
-                    </p>
-                </div>
-                <ProjectAssociates projectData={projectData} />
-            </section>
-        </main>
+            <Overview p={p} />
+            {sections.length > 0 && <Sections sections={sections} name={p.name} />}
+            <MasterPlan p={p} />
+            {photos.length > 0 && <GallerySection photos={photos} name={p.name} />}
+            {p.appeal_list?.length > 0 && <Appeal p={p} />}
+            <OwnersPortal p={p} />
+            <ContactSection p={p} />
+        </SitePage>
     );
 }
 
-function ProjectFetchError({ error }: { error: Error }) {
+/* ------------------------------------------------------------------ */
+
+function FactsCard({ p }: { p: TProject }) {
+    const stats = [
+        p.total_area > 0
+            ? { label: "Superficie total", value: formatArea(p.total_area) }
+            : null,
+        p.lot_count > 0
+            ? { label: "Lotes disponibles", value: `${p.available_lots} de ${p.lot_count}` }
+            : null,
+    ].filter((s): s is { label: string; value: string } => !!s);
+    if (!stats.length) return null;
     return (
-        <main className="relative z-0 bg-gray-200">
-            <div className="absolute inset-0 z-0">
-                <img src="/sample.webp" alt="" className="w-full h-full object-cover object-center brightness-80" />
-            </div>
-            <div className="relative z-10 flex flex-col gap-12 px-6 pt-24 pb-20 text-gray-50 bg-linear-to-b from-sbr-blue-dark/60 to-sbr-blue-light/60">
-                <h1 className="flex flex-col gap-1.5 text-6xl text-current/80 font-bold text-center">
-                    Ocurrió un error inesperado
-                </h1>
-                <p className="text-gray-50 font-semibold">
-                    {error !== null ?
-                        error.message
-                        : "Ocurrió un error al recuperar los datos del proyecto. Intenta de nuevo más tarde."
-                    }
-                </p>
-                <Button className="mx-auto font-bold" variant="default" size="lg" asChild>
-                    <Link to="/proyectos">Regresar a Proyectos</Link>
-                </Button>
-            </div>
-        </main>
-    )
+        <aside
+            aria-label="Datos del desarrollo"
+            className="material-dark rounded-[1.5rem] p-6 text-white shadow-[var(--shadow-float)]"
+        >
+            <dl className="grid gap-5">
+                {stats.map((s) => (
+                    <div key={s.label}>
+                        <dt className="text-xs font-semibold uppercase tracking-[0.14em] text-white/70">
+                            {s.label}
+                        </dt>
+                        <dd className="font-display mt-1 text-4xl font-extrabold tracking-[-0.03em] tabular-nums">
+                            {s.value}
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+            {p.lot_count > 0 && (
+                <div className="mt-5">
+                    <div className="h-2 overflow-hidden rounded-full bg-white/15">
+                        <motion.div
+                            className="h-full rounded-full bg-sbr-green"
+                            initial={{ width: 0 }}
+                            animate={{
+                                width: `${Math.min(100, (p.available_lots / p.lot_count) * 100)}%`,
+                            }}
+                            transition={{ type: "spring", bounce: 0, duration: 1, delay: 0.8 }}
+                        />
+                    </div>
+                    <p className="mt-2 text-xs text-white/65">Lotes aún disponibles</p>
+                </div>
+            )}
+        </aside>
+    );
 }
 
-// @ts-ignore: kept for future use; currently not rendered
-function SimilarProjects({ projectData }: { projectData: TProject }) {
-    const { data, status, error } = useQuery(getProjectsOpts);
-    const similarProjects = useMemo(() => {
-        if (status !== "success") {
-            return [];
-        }
-
-        return data.projects.filter(p => p.id !== projectData.id).slice(0, 2);
-    }, [status]);
-
-    if (status === "error") {
-        return <ProjectFetchError error={error} />
-    }
-
-    if (status === "pending") {
-        return (
-            <div className="flex flex-col items-center justify-center gap-6 py-24 px-6 text-center">
-                <span className="loader"></span>
-                <p className="text-xl font-bold text-muted-foreground">Cargando proyectos similares...</p>
-            </div>
-        );
-    }
-
+function Overview({ p }: { p: TProject }) {
+    const paragraphs = (p.summary ?? "")
+        .split(/\n{2,}/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+    if (!paragraphs.length && !p.quote_img) return null;
     return (
-        <section className="pt-6 sm:pt-12 space-y-6 xl:space-y-12">
-            <h3 className="text-xl sm:text-3xl xl:text-4xl font-bold text-center">Otros Proyectos de SIBRA</h3>
-            <div className="grid grid-cols-1 xl:grid-cols-2 auto-rows-auto">
-                {data.projects.length === 0
-                    ? (
-                        <div className="relative flex items-center justify-center w-full aspect-video px-6 py-12">
-                            <p className="font-medium leading-tight text-center text-current/80">
-                                No hay proyectos similares disponibles
-                            </p>
+        <section className="bg-white py-20 sm:py-28">
+            <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-[1.15fr_1fr] lg:gap-20">
+                <Reveal>
+                    <SectionTitle eyebrow="El desarrollo" title={`Conoce ${p.name}`} />
+                    <div className="mt-6 max-w-xl space-y-4 text-lg leading-relaxed text-ink-2">
+                        {paragraphs.map((t, i) => (
+                            <p key={i}>{t}</p>
+                        ))}
+                    </div>
+                </Reveal>
+                {p.quote_img && (
+                    <Reveal delay={0.08}>
+                        <div className="relative">
+                            <FadeImage
+                                src={uploadSrc(p.quote_img)}
+                                alt={`Detalle de ${p.name}`}
+                                className="aspect-[4/5] w-full rounded-xl"
+                            />
+                            {p.lot_count > 0 && (
+                                <div className="absolute -bottom-6 left-6 rounded-xl bg-sbr-navy px-6 py-5 text-white shadow-[var(--shadow-lift)]">
+                                    <p className="font-display text-4xl font-extrabold leading-none tabular-nums">
+                                        {p.lot_count}
+                                    </p>
+                                    <p className="mt-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-white/70">
+                                        Lotes totales
+                                    </p>
+                                </div>
+                            )}
                         </div>
-                    )
-                    : similarProjects.map((project) => (
-                        <Link to={`/proyectos/${project.slug}` as any} className="relative z-0" key={project.id}>
-                            <div className="absolute inset-0 z-0">
-                                <img
-                                    src={"/static/uploads/" + project.main_img}
-                                    alt={"Imagen principal mostrando el proyecto " + project.name}
-                                    className="w-full h-full object-cover object-center brightness-75"
-                                />
-                            </div>
-                            <div className="relative z-10 flex items-center justify-center gap-3 bg-gray-700/50 py-28 xl:py-36 px-6">
-                                <h4 className="text-lg sm:text-2xl font-semibold">{project.name}</h4>
-                            </div>
-                        </Link>
-                    ))}
+                    </Reveal>
+                )}
             </div>
         </section>
     );
 }
 
-function AmenityCard({ amenity, delay }: { amenity: TProjectAmenity, delay?: number }) {
+/** Editor-authored blocks: text, image, or both (image side set in the panel). */
+function Sections({ sections, name }: { sections: TProjectSection[]; name: string }) {
     return (
-        <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: delay ?? 0 }}
-            viewport={{ once: true, amount: 0.3 }}
-            className="relative aspect-square rounded-xl border border-outline-variant/30 shadow"
-        >
-            {/* <div className="absolute inset-0 flex items-center justify-center brightness-75"> */}
-            {/*     { */}
-            {/*         amenity.img */}
-            {/*             ? ( */}
-            {/*                 <ProjectImage */}
-            {/*                     projName={"Amenidad de proyecto"} */}
-            {/*                     src={amenity.img} */}
-            {/*                     alt={amenity.name} */}
-            {/*                     className="w-full h-full object-cover object-center" */}
-            {/*                 /> */}
-            {/*             ) : ( */}
-            {/*                 <AmenityIcon className="size-24 lg:size-1/3 text-sbr-blue" icon={amenity.icon} /> */}
-            {/*             ) */}
-            {/*     } */}
-            {/* </div> */}
-            <div className="relative z-10 h-full flex flex-col items-center justify-center gap-3 bg-sbr-blue text-on-primary p-6 rounded-md">
-                <div className="">
-                    <AmenityIcon className="size-6 text-on-primary" icon={amenity.icon} />
-                </div>
-                <h4 className="font-headline font-bold text-center line-clamp-1 text-ellipsis">{amenity.name}</h4>
-            </div>
-        </motion.div>
-    );
-}
-
-function AmenitiesCarousel({ projectData }: { projectData: TProject }) {
-    const toggleableAmenities = useMemo(() => {
-        if (!projectData.amenities?.length) {
-            return { visible: [], rest: [] };
-        }
-
-        const visible = projectData.amenities.slice(0, 4);
-        const rest = projectData.amenities.slice(4);
-
-        return { visible, rest };
-    }, [projectData.amenities]);
-    const [showAll, setShowAll] = useState(false);
-
-    if (!projectData.amenities || projectData.amenities.length === 0) {
-        return (
-            <div className="relative flex items-center justify-center max-w-lg w-full aspect-video px-6 py-12 mx-auto">
-                <p className="lg:text-lg font-medium leading-tight text-center text-current/80">
-                    Aún no se han agregado las amenidades del proyecto.
-                </p>
-            </div>
-        );
-    }
-
-    return (
-        <div className="flex flex-col gap-6 overflow-hidden">
-            <div className="grid grid-cols-2 gap-6">
-                {toggleableAmenities.visible.map((amenity, idx) => (
-                    <AmenityCard key={amenity.id} amenity={amenity} delay={idx * 0.0675} />
-                ))}
-                {!showAll && toggleableAmenities.rest.length > 0 && (
-                    <div className="col-span-full flex justify-center">
-                        <Button
-                            className="flex items-center gap-3 text-sbr-blue p-2 px-8 rounded-sm"
-                            onClick={() => setShowAll(true)}
-                            variant="ghost"
-                        >
-                            <span>Mostrar más</span>
-                            <ChevronDown className="size-4" />
-                        </Button>
-                    </div>
-                )}
-            </div>
-            {
-                toggleableAmenities.rest.length > 0 && (
-                    <AnimatePresence>
-                        {showAll && (
-                            <motion.div
-                                initial={{ height: 0 }}
-                                animate={{ height: 'auto' }}
-                                exit={{ height: 0 }}
-                                className="grid grid-cols-2 gap-6 overflow-hidden"
-                            >
-                                {toggleableAmenities.rest.map((amenity, idx) => (
-                                    <AmenityCard key={amenity.id} amenity={amenity} delay={idx * 0.0675} />
+        <section className="bg-canvas py-20 sm:py-28">
+            <div className="mx-auto max-w-7xl space-y-20 px-5 sm:px-8 lg:space-y-28">
+                {sections.map((s) => {
+                    const hasText = !!(s.title.trim() || s.body.trim());
+                    const hasImage = !!s.image.trim();
+                    const paragraphs = s.body
+                        .split(/\n{2,}/)
+                        .map((t) => t.trim())
+                        .filter(Boolean);
+                    const text = hasText && (
+                        <div className={hasImage ? "" : "mx-auto max-w-3xl"}>
+                            {s.title.trim() && (
+                                <h2 className="text-[clamp(1.75rem,3.4vw,2.5rem)] font-extrabold">
+                                    {s.title.trim()}
+                                </h2>
+                            )}
+                            <div className="mt-5 space-y-4 text-lg leading-relaxed text-ink-2">
+                                {paragraphs.map((t, i) => (
+                                    <p key={i}>{t}</p>
                                 ))}
-                                <div className="col-span-full flex justify-center">
-                                    <Button
-                                        className="flex items-center gap-3 text-sbr-blue p-2 px-8 rounded-sm"
-                                        onClick={() => setShowAll(false)}
-                                        variant="ghost"
-                                    >
-                                        <span>Mostrar menos</span>
-                                        <ChevronUp className="size-4" />
-                                    </Button>
-                                </div>
-                            </motion.div>
-                        )}
-                    </AnimatePresence>
-                )
-            }
-        </div>
-    );
-}
-
-type TAmenityIcon = "pool" | "playground" | "palapa" | "services" | string;
-
-function AmenityIcon({ icon, className }: { icon: TAmenityIcon, className?: string }) {
-    const _className = cn("text-primary", className);
-    switch (icon) {
-        case "pool":
-            return <PoolIcon className={cn(_className, "lg:size-3/4 2xl:size-2/3")} />;
-        case "playground":
-            return <PlaygroundIcon className={_className} />;
-        case "palapa":
-            return <PalapaIcon className={_className} />;
-        // case "services":
-        //     return <ServicesIcon className={_className} />;
-        default:
-            return <DynamicIcon className={_className} name={icon as unknown as any} />;
-    }
-}
-
-function ProjectGallery({ projectData }: { projectData: TProject }) {
-    const [open, setOpen] = useState(false);
-    const [showHint, setShowHint] = useState(true);
-    const [currentImage, setCurrentImage] = useState<string>(projectData.main_img);
-
-    useEffect(() => {
-        let timerId = setTimeout(() => {
-            setShowHint(false);
-        }, 5000);
-
-        return () => {
-            clearTimeout(timerId);
-        };
-    }, []);
-
-    if (!projectData.gallery || projectData.gallery.length === 0) {
-        return (
-            <div className="p-2">
-                <p className="flex items-center justify-center aspect-video text-gray-800 sm:text-lg font-medium leading-tight text-center text-current/80 bg-surface-container-highest px-6 py-12 rounded-lg">
-                    Aún no hay fotos de este proyecto
-                </p>
-            </div>
-        );
-    }
-
-    return (
-        <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-                <Button className="relative aspect-video w-full h-auto p-0 group rounded-lg overflow-hidden" variant="ghost">
-                    <div
-                        className="absolute z-10 inset-0 flex items-center justify-center bg-sbr-blue/50 backdrop-blur-sm transition-opacity duration-300 opacity-0 group-hover:opacity-100 cursor-pointer data-[show-hint=true]:opacity-100"
-                        data-show-hint={showHint}
-                    >
-                        <p className="flex items-center justify-center gap-3 text-xl font-semibold text-on-primary" data-show-hint={showHint}>
-                            <ImageIcon className="size-8" />
-                            Ver galería
-                        </p>
-                    </div>
-                    <div className="relative z-0 w-full h-full md:grid md:grid-cols-5 md:grid-rows-2 md:gap-3 lg:gap-6">
-                        <ProjectImage
-                            projName={projectData.name}
-                            src={projectData.main_img}
-                            className="w-full h-full col-span-3 row-span-2 object-cover object-center md:rounded-md"
-                            alt={projectData.name}
-                        />
-                        <ProjectImage
-                            projName={projectData.name}
-                            src={projectData.gallery[0]}
-                            className="hidden md:block col-span-2 w-full h-full object-cover object-center rounded-md"
-                            alt={projectData.name}
-                        />
-                        <ProjectImage
-                            projName={projectData.name}
-                            src={projectData.gallery[1]}
-                            className="hidden md:block col-span-2 w-full h-full object-cover object-center rounded-md"
-                            alt={projectData.name}
-                        />
-                    </div>
-                </Button>
-            </DialogTrigger>
-            <DialogContent className="grid grid-cols-1 grid-rows-[1fr_auto] pt-3 px-0 gap-3">
-                <DialogHeader className="text-start px-3">
-                    <DialogTitle className="text-lg font-bold">
-                        Galería de {projectData.name}
-                    </DialogTitle>
-                </DialogHeader>
-                <div className="max-w-full overflow-hidden">
-                    <img
-                        src={"/static/uploads/" + currentImage}
-                        alt={projectData.name}
-                        className="w-full object-contain object-center"
-                    />
-                </div>
-                <div className="p-2 pt-0">
-                    <Carousel opts={{
-                        align: "start",
-                    }}>
-                        <CarouselContent className="[&>*]:pl-4 px-1">
-                            {projectData.gallery.map((img) => (
-                                <div className="flex shrink-0 basis-3/4 aspect-video">
-                                    <Button
-                                        variant="ghost"
-                                        className="w-full h-full p-0"
-                                        onClick={() => setCurrentImage(img)}
-                                    >
-                                        <img
-                                            src={"/static/uploads/" + img}
-                                            alt={projectData.name}
-                                            className="w-full h-full object-cover object-center rounded-lg"
-                                        />
-                                    </Button>
-                                </div>
-                            ))}
-                        </CarouselContent>
-                    </Carousel>
-                </div>
-            </DialogContent>
-        </Dialog>
-    );
-}
-
-function ProjectAssociates({ projectData }: { projectData: TProject }) {
-    const [open, setOpen] = useState(false);
-    const [customerAuthenticated, setCustomerAuthenticated] = useState(false);
-    const [customerData, setCustomerData] = useState<TProjectAssociate | null>(null);
-    const onAuthenticate = useCallback((data: TProjectCheckAccessResult) => {
-        setCustomerAuthenticated(data.authorized);
-        if (data.authorized) {
-            setCustomerData(data.associate);
-        }
-    }, [setCustomerAuthenticated])
-
-    useEffect(() => {
-        fetch("/api/proyectos/" + projectData.id + "/acceso", {
-            credentials: "include",
-        }).then(res => res.json())
-            .then((data: TProjectCheckAccessResult) => {
-                if (data.authorized) {
-                    setCustomerData(data.associate);
-                }
-                setCustomerAuthenticated(data.authorized);
-            }).catch(err => {
-                console.error(err);
-            });
-    }, []);
-
-    return (
-        <div className="max-w-md mx-auto space-y-6 lg:space-y-12">
-            <Button
-                className="w-full bg-sbr-green text-on-primary text-lg sm:text-xl font-bold sm:py-6"
-                variant="ghost"
-                size="lg"
-                onClick={() => setOpen(state => !state)}
-            >
-                Soy socio
-            </Button>
-            <AnimatePresence>
-                {
-                    open && (
-                        <motion.div
-                            initial={{ height: 0 }}
-                            animate={{ height: 'auto' }}
-                            exit={{ height: 0 }}
-                            className="bg-surface-container-lowest text-gray-800 rounded-lg p-3 sm:p-6 space-y-3 overflow-hidden"
-                        >
-                            {
-                                customerAuthenticated
-                                    ? <ProjectAssociatesDocumentListing projectData={projectData} customerData={customerData as TProjectAssociate} />
-                                    : <ProjectAssociatesAuthenticationForm
-                                        projectData={projectData}
-                                        onAuthenticate={onAuthenticate}
-                                    />
-                            }
-                        </motion.div>
-                    )
-                }
-            </AnimatePresence>
-        </div>
-    );
-}
-
-function ProjectAssociatesDocumentListing({ customerData, projectData }: { customerData: TProjectAssociate, projectData: TProject }) {
-    const { data, status } = useQuery(getProjectDocsOpts(projectData.id));
-
-    if (status === "pending") {
-        return (
-            <div className="flex flex-col items-center justify-center gap-6 py-24 px-6 text-center">
-                <span className="loader"></span>
-                <p className="text-xl font-bold text-muted-foreground">Cargando documentos...</p>
-            </div>
-        );
-    }
-
-    if (status === "error" || !data) {
-        return (
-            <div className="flex flex-col items-center justify-center gap-3 py-16 px-6 text-center">
-                <CircleX className="size-32 fill-destructive text-gray-50" />
-                <p className="text-xl font-bold text-muted-foreground">Ocurrió un error al cargar los documentos</p>
-            </div>
-        );
-    }
-
-    return (
-        <div className="space-y-6">
-            <div className="space-y-1.5">
-                <h4 className="text-lg font-bold">Listado de documentos</h4>
-                <p className="text-sm text-muted-foreground">
-                    Bienvenido {customerData.name}.
-                </p>
-                <p className="text-sm text-muted-foreground">
-                    Aquí puedes ver los documentos relacionados al proyecto como asambleas, comprobantes, recibos, etc.
-                </p>
-            </div>
-
-            {!data.docs || data.docs.length === 0
-                ? (
-                    <p className="text-center font-semibold p-6">Aún no hay documentos disponibles para este proyecto.</p>
-                )
-                : <ProjectAssociatesDocumentCarousel docs={data.docs} />
-            }
-        </div>
-    );
-}
-
-function ProjectAssociatesDocumentCarousel({ docs }: { docs: TProjectDoc[] }) {
-    return (
-        <Carousel>
-            <CarouselContent className="pl-4">
-                {docs.map((doc) => (
-                    <CarouselItem className="relative z-0 aspect-[4/3] basis-2/3 bg-gray-200 rounded-lg" key={doc.id}>
-                        <a className="inline-flex" target="_blank" href={`/static/uploads/${doc.name}`}>
-                            <div className="absolute inset-x-0 bottom-0 z-10 bg-gray-100 px-1 py-2">
-                                <p className="text-xs font-bold">{doc.name}</p>
                             </div>
-                        </a>
-                    </CarouselItem>
-                ))}
-            </CarouselContent>
-        </Carousel>
+                        </div>
+                    );
+                    const image = hasImage && (
+                        <FadeImage
+                            src={uploadSrc(s.image)}
+                            alt={s.title.trim() || name}
+                            className={`w-full rounded-xl ${hasText ? "aspect-[4/5]" : "aspect-[16/10]"}`}
+                        />
+                    );
+                    return (
+                        <Reveal key={s.id}>
+                            {hasText && hasImage ? (
+                                <article className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+                                    {/* Text first in the DOM; image side is visual only */}
+                                    <div
+                                        className={s.image_side === "left" ? "lg:order-2" : ""}
+                                    >
+                                        {text}
+                                    </div>
+                                    <div
+                                        className={s.image_side === "left" ? "lg:order-1" : ""}
+                                    >
+                                        {image}
+                                    </div>
+                                </article>
+                            ) : (
+                                <article className="mx-auto max-w-4xl">{text || image}</article>
+                            )}
+                        </Reveal>
+                    );
+                })}
+            </div>
+        </section>
     );
 }
 
+/* ------------------------------------------------------------------ */
 
-function ProjectAssociatesAuthenticationForm({ projectData, onAuthenticate }: {
-    projectData: TProject,
-    onAuthenticate?: (data: TProjectCheckAccessResult) => void
+const ICON_NAMES = new Set<string>(iconNames);
+
+function AmenityIcon({ icon }: { icon: string }) {
+    const cls = "size-5";
+    if (icon === "pool") return <PoolIcon className={cls} />;
+    if (icon === "playground") return <PlaygroundIcon className={cls} />;
+    if (icon === "palapa") return <PalapaIcon className={cls} />;
+    if (ICON_NAMES.has(icon)) return <DynamicIcon name={icon as IconName} className={cls} />;
+    return <BadgeCheck className={cls} />;
+}
+
+function MasterPlan({ p }: { p: TProject }) {
+    const [planOpen, setPlanOpen] = useState(false);
+    const amenities = p.amenities ?? [];
+    if (!p.availability_img && !amenities.length) return null;
+    return (
+        <section className="bg-white py-20 sm:py-28">
+            <div className="mx-auto max-w-7xl px-5 sm:px-8">
+                <Reveal>
+                    <SectionTitle
+                        eyebrow="Plan maestro"
+                        title="Disponibilidad y amenidades"
+                        sub="Lotes distribuidos para dar privacidad y ventilación a cada familia."
+                    />
+                </Reveal>
+                <div
+                    className={`mt-12 grid gap-6 ${p.availability_img && amenities.length ? "lg:grid-cols-[1.6fr_1fr]" : ""}`}
+                >
+                    {p.availability_img && (
+                        <Reveal>
+                            <button
+                                type="button"
+                                onClick={() => setPlanOpen(true)}
+                                className="group pressable relative block w-full overflow-hidden rounded-xl bg-canvas ring-1 ring-line"
+                                aria-label="Ampliar plano de disponibilidad"
+                            >
+                                <FadeImage
+                                    src={uploadSrc(p.availability_img)}
+                                    alt={`Plano de disponibilidad de ${p.name}`}
+                                    className="aspect-video w-full object-contain transition-transform duration-700 group-hover:scale-[1.02]"
+                                />
+                                <span className="btn material absolute bottom-4 right-4 min-h-10 text-sm text-ink shadow-md">
+                                    <Maximize2 className="size-4" /> Ampliar plano
+                                </span>
+                            </button>
+                        </Reveal>
+                    )}
+                    {amenities.length > 0 && (
+                        <Reveal delay={0.08}>
+                            <div className="h-full rounded-xl bg-sbr-navy p-6 text-white">
+                                <h3 className="text-lg font-bold text-white">Amenidades</h3>
+                                <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                                    {amenities.map((a) => (
+                                        <li key={a.id} className="flex items-center gap-3">
+                                            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/10 text-sbr-green">
+                                                <AmenityIcon icon={a.icon} />
+                                            </span>
+                                            <span className="font-medium">{a.name}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        </Reveal>
+                    )}
+                </div>
+            </div>
+            {p.availability_img && (
+                <PlanViewer
+                    src={uploadSrc(p.availability_img)}
+                    title={p.name}
+                    open={planOpen}
+                    onClose={() => setPlanOpen(false)}
+                />
+            )}
+        </section>
+    );
+}
+
+function GallerySection({ photos, name }: { photos: GalleryItem[]; name: string }) {
+    return (
+        <section id="galeria" className="scroll-mt-28 bg-canvas py-20 sm:py-28">
+            <div className="mx-auto max-w-7xl px-5 sm:px-8">
+                <Reveal>
+                    <SectionTitle eyebrow="Galería" title="Recorre el desarrollo" />
+                </Reveal>
+                <div className="mt-10">
+                    <Gallery items={photos} title={name} />
+                </div>
+            </div>
+        </section>
+    );
+}
+
+const APPEAL_ICONS = [BadgeCheck, TrendingUp, MapPin, Star] as const;
+
+function Appeal({ p }: { p: TProject }) {
+    return (
+        <section className="relative overflow-hidden bg-sbr-navy py-20 text-white sm:py-28">
+            <div className="pointer-events-none absolute -left-40 -top-40 size-[36rem] rounded-full bg-sbr-blue-light/30 blur-3xl" />
+            <div className="relative mx-auto max-w-7xl px-5 sm:px-8">
+                <Reveal>
+                    <SectionTitle
+                        tone="dark"
+                        eyebrow="Por qué invertir"
+                        title="Razones para elegir este desarrollo"
+                    />
+                </Reveal>
+                <div className="mt-12 grid gap-4 md:grid-cols-3">
+                    {p.appeal_list.map((item, i) => {
+                        const Icon = APPEAL_ICONS[i % APPEAL_ICONS.length];
+                        return (
+                            <Reveal key={item.id} delay={(i % 3) * 0.06} className="h-full">
+                                <article className="h-full rounded-xl bg-white/[0.06] p-6 ring-1 ring-white/10">
+                                    <span className="grid size-12 place-items-center rounded-2xl bg-sbr-green text-sbr-navy-950">
+                                        <Icon className="size-6" />
+                                    </span>
+                                    <h3 className="mt-6 text-xl font-bold text-white">
+                                        {item.name}
+                                    </h3>
+                                    <p className="mt-2 text-[0.9375rem] leading-relaxed text-white/75">
+                                        {item.description}
+                                    </p>
+                                </article>
+                            </Reveal>
+                        );
+                    })}
+                </div>
+            </div>
+        </section>
+    );
+}
+
+/* ------------------------------------------------------------------
+   Owners' portal — associates verify with CURP/RFC, lot and block to
+   see the project's documents.
+   ------------------------------------------------------------------ */
+function OwnersPortal({ p }: { p: TProject }) {
+    const [open, setOpen] = useState(false);
+    const [associate, setAssociate] = useState<TProjectAssociate | null>(null);
+
+    // A previous verification lives in a cookie: reuse it.
+    useEffect(() => {
+        fetch(`/api/proyectos/${p.id}/acceso`, { credentials: "include" })
+            .then((r) => r.json())
+            .then((d) => {
+                if (d?.authorized) setAssociate(d.associate);
+            })
+            .catch(() => {});
+    }, [p.id]);
+
+    return (
+        <section className="bg-white py-20 sm:py-28">
+            <div className="mx-auto max-w-3xl px-5 sm:px-8">
+                <Reveal>
+                    <div className="rounded-xl bg-canvas p-6 ring-1 ring-line/70 sm:p-8">
+                        <div className="flex flex-wrap items-center justify-between gap-5">
+                            <div className="flex items-start gap-4">
+                                <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white text-sbr-blue shadow-sm">
+                                    <KeyRound className="size-6" />
+                                </span>
+                                <div>
+                                    <h2 className="text-2xl font-bold">
+                                        Portal de propietarios
+                                    </h2>
+                                    <p className="mt-1 text-[0.9375rem] text-ink-2">
+                                        Consulta los documentos del proyecto: asambleas,
+                                        comprobantes, recibos.
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setOpen((v) => !v)}
+                                aria-expanded={open}
+                                aria-controls="portal-propietarios"
+                                className="btn btn-primary"
+                            >
+                                Soy socio
+                                <ChevronDown
+                                    className={`size-4 transition-transform ${open ? "rotate-180" : ""}`}
+                                />
+                            </button>
+                        </div>
+                        <AnimatePresence initial={false}>
+                            {open && (
+                                <motion.div
+                                    id="portal-propietarios"
+                                    initial={{ height: 0, opacity: 0 }}
+                                    animate={{ height: "auto", opacity: 1 }}
+                                    exit={{ height: 0, opacity: 0 }}
+                                    transition={{ type: "spring", bounce: 0, duration: 0.4 }}
+                                    className="overflow-hidden"
+                                >
+                                    <div className="mt-6 border-t border-line pt-6">
+                                        {associate ? (
+                                            <Documents p={p} associate={associate} />
+                                        ) : (
+                                            <VerifyForm p={p} onVerified={setAssociate} />
+                                        )}
+                                    </div>
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+                    </div>
+                </Reveal>
+            </div>
+        </section>
+    );
+}
+
+function VerifyForm({
+    p,
+    onVerified,
+}: {
+    p: TProject;
+    onVerified: (a: TProjectAssociate) => void;
 }) {
-    const form = useForm({
-        resolver: zodResolver(AssociateAuthenticationSchema),
-        defaultValues: {
-            projectId: projectData.id,
-            idcode: "",
-            lotNum: "",
-            appleNum: "",
-        },
-    });
-    const authenticateMut = useMutation({
-        mutationFn: checkProjectAccess,
-    });
-    const onSubmit = (values: authAssociatesFormType) => {
-        authenticateMut.mutate(values, {
-            onSuccess: (data) => {
-                toast.success("Se ha verificado su acceso");
-                if (typeof onAuthenticate === "function") {
-                    onAuthenticate(data);
-                }
-            },
-            onError: err => {
-                toast.error(err.message || "No se pudo verificar su acceso");
-            },
-        });
-    }
+    const [idcode, setIdcode] = useState("");
+    const [lotNum, setLotNum] = useState("");
+    const [appleNum, setAppleNum] = useState("");
+    const [touched, setTouched] = useState(false);
+    const mut = useMutation({ mutationFn: checkProjectAccess });
+    const code = idcode.trim().toUpperCase();
+    // CURP is 18 characters, RFC 13 (12 for companies).
+    const codeOk = [12, 13, 18].includes(code.length);
+    const lotOk = lotNum.trim() !== "";
+    const appleOk = appleNum.trim() !== "";
+
+    const submit = (e: FormEvent) => {
+        e.preventDefault();
+        setTouched(true);
+        if (!codeOk || !lotOk || !appleOk) return;
+        mut.mutate(
+            { projectId: p.id, idcode: code, lotNum: lotNum.trim(), appleNum: appleNum.trim() },
+            { onSuccess: (d) => d.authorized && onVerified(d.associate) },
+        );
+    };
+    const denied = mut.isSuccess && !mut.data.authorized;
 
     return (
-        <>
-            <h4 className="text-lg font-extrabold uppercase">Identificate</h4>
-            <Form {...form}>
-                <form className="space-y-3" onSubmit={form.handleSubmit(onSubmit, console.log)}>
-                    <FormField
-                        control={form.control}
-                        name="idcode"
-                        render={({ field }) => (
-                            <FormItem>
-                                <FormLabel className="sr-only">CURP o RFC</FormLabel>
-                                <FormControl>
-                                    <Input
-                                        type="text"
-                                        className="bg-gray-50"
-                                        placeholder="CURP o RFC"
-                                        {...field}
-                                    />
-                                </FormControl>
-                                <FormMessage className="px-0.5" />
-                            </FormItem>
-                        )}
-                    />
-                    <div className="flex items-center justify-between gap-3">
-                        <FormField
-                            control={form.control}
-                            name="lotNum"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel className="sr-only">Lote</FormLabel>
-                                    <FormControl>
-                                        <Input
-                                            type="text"
-                                            className="bg-gray-50"
-                                            placeholder="Lote"
-                                            {...field}
-                                        />
-                                    </FormControl>
-                                    <FormMessage className="px-0.5" />
-                                </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="appleNum"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel className="sr-only">Manzana</FormLabel>
-                                    <FormControl>
-                                        <Input
-                                            type="text"
-                                            className="bg-gray-50"
-                                            placeholder="Manzana"
-                                            {...field}
-                                        />
-                                    </FormControl>
-                                    <FormMessage className="px-0.5" />
-                                </FormItem>
-                            )}
-                        />
-                    </div>
-                    <Button
-                        type="submit"
-                        className="w-full bg-sbr-blue text-on-primary text-base mt-6"
-                        variant="ghost"
-                        size="lg"
-                    >
-                        Enviar
-                    </Button>
-                </form>
-            </Form>
-        </>
+        <form onSubmit={submit} noValidate className="space-y-4">
+            <TextField
+                label="CURP o RFC"
+                value={idcode}
+                onChange={(e) => setIdcode(e.target.value)}
+                autoComplete="off"
+                autoCapitalize="characters"
+                placeholder="CURP de 18 o RFC de 13 caracteres"
+                error={touched && !codeOk && "Escribe tu CURP (18 caracteres) o RFC (13)."}
+            />
+            <div className="grid gap-4 sm:grid-cols-2">
+                <TextField
+                    label="Lote"
+                    value={lotNum}
+                    onChange={(e) => setLotNum(e.target.value)}
+                    inputMode="numeric"
+                    error={touched && !lotOk && "Escribe tu número de lote."}
+                />
+                <TextField
+                    label="Manzana"
+                    value={appleNum}
+                    onChange={(e) => setAppleNum(e.target.value)}
+                    inputMode="numeric"
+                    error={touched && !appleOk && "Escribe tu número de manzana."}
+                />
+            </div>
+            <button
+                type="submit"
+                disabled={mut.isPending}
+                className="btn btn-primary w-full disabled:opacity-60"
+            >
+                {mut.isPending ? "Verificando…" : "Verificar acceso"}
+            </button>
+            {(mut.isError || denied) && (
+                <p role="alert" className={`text-center text-sm font-medium ${ERROR_TEXT}`}>
+                    {mut.error?.message ||
+                        "No encontramos un socio con esos datos. Revisa e intenta de nuevo."}
+                </p>
+            )}
+        </form>
     );
-};
+}
 
-// @ts-ignore: legacy form kept for reference; not exported
-function _ContactForm() {
+function Documents({ p, associate }: { p: TProject; associate: TProjectAssociate }) {
+    const { data, isPending, isError } = useQuery(getProjectDocsOpts(p.id));
+    const docs = data?.docs ?? [];
     return (
-        <section className="py-12 bg-surface-container-lowest relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-1/3 h-full bg-surface-container-low hidden lg:block"></div>
-            <div className="max-w-7xl mx-auto px-6 relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-24">
-                <div>
-                    <h2 className="text-4xl font-headline font-bold text-on-surface tracking-tighter mb-8">Comienza Tu Legado.</h2>
-                    <p className="text-lg text-on-surface-variant/80 font-light mb-12">
-                        Nuestros curadores están disponibles para visitas privadas y consultas de portafolio. Déjanos ayudarte a asegurar tu parte del Caribe Mexicano.
+        <div>
+            <p className="font-semibold">Hola, {associate.name}.</p>
+            {associate.pendingPayment && (
+                <p className="mt-3 rounded-lg bg-[#fff4d6] px-4 py-3 text-sm font-medium text-[#7a5200]">
+                    Tienes un saldo pendiente. Comunícate con tu asesor para regularizarlo.
+                </p>
+            )}
+            {isPending ? (
+                <ul className="mt-5 space-y-2" aria-busy="true">
+                    {Array.from({ length: 3 }, (_, i) => (
+                        <li key={i} className="skeleton h-14 rounded-lg" />
+                    ))}
+                </ul>
+            ) : isError ? (
+                <p className={`mt-5 text-sm font-medium ${ERROR_TEXT}`}>
+                    No pudimos cargar los documentos.
+                </p>
+            ) : docs.length === 0 ? (
+                <p className="mt-5 text-[0.9375rem] text-ink-2">
+                    Aún no hay documentos disponibles para este proyecto.
+                </p>
+            ) : (
+                <ul className="mt-5 space-y-2">
+                    {docs.map((d) => (
+                        <li key={d.id}>
+                            <a
+                                href={uploadSrc(d.name)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="pressable flex items-center gap-3 rounded-lg bg-white p-3 ring-1 ring-line hover:ring-line-strong"
+                            >
+                                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-sbr-blue-50 text-sbr-blue">
+                                    <FileText className="size-5" />
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                    <span className="block truncate font-semibold">
+                                        {d.name}
+                                    </span>
+                                    {d.description && (
+                                        <span className="block truncate text-sm text-ink-3">
+                                            {d.description}
+                                        </span>
+                                    )}
+                                </span>
+                                <ArrowRight className="size-4 text-ink-3" />
+                            </a>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+}
+
+/* ------------------------------------------------------------------ */
+
+function ContactSection({ p }: { p: TProject }) {
+    return (
+        <section
+            id="contacto"
+            className="relative isolate scroll-mt-28 overflow-hidden bg-sbr-navy-950 py-20 text-white sm:py-28"
+        >
+            {p.main_img && (
+                <FadeImage
+                    src={uploadSrc(p.main_img)}
+                    alt=""
+                    aria-hidden
+                    className="absolute inset-0 -z-10 size-full"
+                />
+            )}
+            <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgb(4_25_44/0.94)_0%,rgb(4_25_44/0.8)_45%,rgb(4_25_44/0.55)_100%)]" />
+            <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-[1fr_minmax(0,28rem)] lg:gap-20">
+                <Reveal>
+                    <p className="eyebrow text-sbr-green">Contacto</p>
+                    <h2 className="mt-3 text-[clamp(2.25rem,5vw,4rem)] font-extrabold text-white">
+                        Conoce {p.name} en persona
+                    </h2>
+                    <p className="mt-5 max-w-lg text-lg leading-relaxed text-white/80">
+                        Un asesor te muestra los lotes disponibles, los precios y las formas de
+                        pago.
                     </p>
-                    <div className="flex items-start gap-6 p-8 rounded-2xl bg-surface-container-low border border-outline-variant/30 shadow-lg">
-                        <img
-                            className="w-20 h-20 rounded-full object-cover border-4 border-white"
-                            data-alt="Professional mature male real estate curator in a sharp business suit"
-                            src="https://lh3.googleusercontent.com/aida-public/AB6AXuDrOjQKcZ_h8YDg1yG1i2FfvqhvtoL2xtfmfsxUOWZ3lG7pSAIIzc6YNKr8m5qzkUSs8VRvhUBXnaxxZaoxGTNC3vlzqCYE8VkaRAAmkKu7Jdc3Kjp_0GrqQie6hmU4P-HPxAz74xXlgEDM5UFr24Q2rbm-eFWwB2pOCxXbrnFHqHV4nMPRLJCocSj8sbkW1oa3OZUNXqA3nM1Pi-q1kmx_j4LUo3jkoFZ7xor8A1_yMS-j3aowKt4y_u0J6Jvrj6Pwjgqna1Vv-NQ"
-                        />
-                        <div>
-                            <p className="text-primary font-label text-xs uppercase tracking-[0.2em] mb-1">Curador Principal</p>
-                            <p className="text-xl font-headline font-bold text-on-surface mb-1">Gibran Vargas</p>
-                            <p className="text-on-surface-variant text-sm italic">"La arquitectura es una conversación entre la historia y el futuro. Hablemos de la tuya."</p>
-                        </div>
-                    </div>
-                </div>
-                <div className="glass-panel p-6 rounded-2xl border border-outline-variant/20 shadow-2xl">
-                    <form className="space-y-6">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div className="space-y-2">
-                                <label className="block text-xs font-bold uppercase tracking-widest text-on-surface-variant">Nombre Completo</label>
-                                <input className="w-full bg-surface-container-high/50 border-none rounded-lg p-4 focus:ring-2 focus:ring-primary/20 transition-all" placeholder="Juan Pérez" type="text" />
-                            </div>
-                            <div className="space-y-2">
-                                <label className="block text-xs font-bold uppercase tracking-widest text-on-surface-variant">Correo Electrónico</label>
-                                <input className="w-full bg-surface-container-high/50 border-none rounded-lg p-4 focus:ring-2 focus:ring-primary/20 transition-all" placeholder="juan@example.com" type="email" />
-                            </div>
-                        </div>
-                        <div className="space-y-2">
-                            <label className="block text-xs font-bold uppercase tracking-widest text-on-surface-variant">Nivel de Inversión</label>
-                            <select className="w-full bg-surface-container-high/50 border-none rounded-lg p-4 focus:ring-2 focus:ring-primary/20 transition-all appearance-none">
-                                <option>USD 250k - 500k</option>
-                                <option>USD 500k - 1M</option>
-                                <option>USD 1M+</option>
-                            </select>
-                        </div>
-                        <div className="space-y-2">
-                            <label className="block text-xs font-bold uppercase tracking-widest text-on-surface-variant">Mensaje</label>
-                            <textarea className="w-full bg-surface-container-high/50 border-none rounded-lg p-4 h-32 focus:ring-2 focus:ring-primary/20 transition-all" placeholder="Estoy interesado en los lotes maestros de la fase 01..."></textarea>
-                        </div>
-                        <button className="w-full signature-gradient text-white font-label font-bold py-5 rounded-lg uppercase tracking-[0.2em] shadow-lg hover:shadow-primary/20 transition-all" type="submit">
-                            Solicitar Expediente Privado
-                        </button>
-                    </form>
-                </div>
+                    {p.location && (
+                        <p className="mt-6 flex items-center gap-2 text-white/85">
+                            <MapPin className="size-4 text-sbr-green" /> {p.location}
+                        </p>
+                    )}
+                </Reveal>
+                <Reveal delay={0.08}>
+                    <LeadForm
+                        submitLabel="Agendar visita"
+                        successTitle="¡Cita solicitada!"
+                        // A visit request naming the project: the sales team's notice says which one.
+                        send={(d) =>
+                            createQuote({
+                                name: d.name,
+                                phone: d.phone,
+                                type: "cita",
+                                project: p.name,
+                                propType: "proyecto",
+                            } as TQuote)
+                        }
+                        fallback={(d) =>
+                            waLink(
+                                SALES_PHONE,
+                                `Hola, soy ${d.name}. Me interesa ${p.name}. ¿Me agendan una visita? Mi teléfono: ${d.phone}.`,
+                            )
+                        }
+                    />
+                </Reveal>
             </div>
         </section>
     );

@@ -126,6 +126,9 @@ export type TPropertyFilters = Partial<TProperty> & {
     maxLotSize?: number;
     minYearBuilt?: number;
     maxYearBuilt?: number;
+    /** Sort column (internal/db validOrderBy) and direction. */
+    orderBy?: "listing_date" | "price" | "square_mt" | "lot_size";
+    orderDirection?: "ASC" | "DESC";
 
     page?: TPagination["page"];
     perPage?: TPagination["perPage"];

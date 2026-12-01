@@ -1,413 +1,604 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Card, CardContent } from "@/components/ui/card";
-import { SecondaryLinkButton } from "@/components/sibra_buttons";
-import { HomeIcon, LoanIcon, ProjectsIcon, SellHomeIcon } from "@/components/icons/icons";
-import { getFeaturedContentOpts, type TResolvedFeaturedItem } from "@/queries/featured";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useLayoutEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import {
+    ArrowRight,
+    ArrowUpRight,
+    Building2,
+    Calculator,
+    Check,
+    ChevronDown,
+    Home as HomeIcon,
+    KeyRound,
+    LandPlot,
+    MapPin,
+    Search,
+    Tag,
+} from "lucide-react";
+import {
+    featuredImageSrc,
+    featuredKindLabel,
+    getFeaturedContentOpts,
+    type TResolvedFeaturedItem,
+} from "@/queries/featured";
+import { getPropertyFilteredListingOpts } from "@/queries/properties";
 import { useUIStore } from "@/stores/uiStore";
-import { useEffect, useState } from "react";
-import { FeaturedCard } from "@/components/home/FeaturedCard";
-import { ArrowRight, Check, ChevronDown } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { formatArea, formatPrice } from "@/lib/siteFormat";
+import { FadeImage, Reveal, Segmented, SmartImage } from "@/components/site/ui";
+import { PropertyCardSkeleton } from "@/components/site/PropertyCard";
+import { useFeaturedVideo } from "@/components/home/FeaturedVideo";
+
+// Total count only: one property per page keeps the payload tiny.
+const countQuery = getPropertyFilteredListingOpts({ perPage: 1 });
 
 export const Route = createFileRoute("/_public/")({
-    component: RouteComponent,
-    loader: async ({ context }) => {
-        await context.queryClient.ensureQueryData(getFeaturedContentOpts);
+    component: HomePage,
+    loader: ({ context }) => {
+        // Kick off both requests without blocking first paint of the hero.
+        context.queryClient.prefetchQuery(getFeaturedContentOpts);
+        context.queryClient.prefetchQuery(countQuery);
     },
     head: () => ({
-        links: [{
-            rel: "preload",
-            href: "/hero.webp",
-            as: "image",
-            fetchPriority: "high",
-        }],
+        links: [
+            {
+                rel: "preload",
+                href: "/hero.webp",
+                as: "image",
+                fetchPriority: "high",
+            },
+        ],
     }),
 });
 
-function HeroSection() {
+type Tipo = "todas" | "casa" | "terreno" | "apartamento";
+
+function HomePage() {
     const { setHeaderFloating, setHeaderComplementProps } = useUIStore();
-    useEffect(() => {
+    useLayoutEffect(() => {
         setHeaderFloating(true);
         setHeaderComplementProps({ complementType: "none" });
     }, []);
 
     return (
-        <section className="relative z-0 md:h-auto">
-            <div className="absolute inset-0 z-0">
-                <img
-                    className="h-full max-w-full md:w-full object-cover object-center brightness-85"
-                    src="/hero.webp"
-                    alt=""
-                />
+        <MotionConfig transition={{ type: "spring", bounce: 0, duration: 0.45 }}>
+            <div className="site bg-canvas">
+                <Hero />
+                <Featured />
+                <Services />
+                <Legacy />
+                <FinalCta />
             </div>
-            <div className="relative z-10 h-full bg-linear-to-b from-gray-700/80 to-45% sm:to-60% to-gray-700/50 p-6 pt-90 sm:p-12 sm:pt-90 xl:pt-72 xl:px-20">
-                <div className="h-full flex flex-col justify-end max-w-6xl space-y-6 md:space-y-8 xl:space-y-16 mx-auto">
-                    <h1 className="text-5xl md:text-6xl text-gray-50 tracking-tight leading-14 xl:leading-18">
-                        <motion.span
-                            initial={{ y: 20, opacity: 0 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true }}
-                            transition={{ duration: 0.5 }}
-                            className="inline-block"
-                        >Casas en todo</motion.span>
-                        <br />
-                        <motion.span
-                            initial={{ y: 20, opacity: 0 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true }}
-                            transition={{ duration: 0.5, delay: 0.1 }}
-                            className="inline-block text-7xl md:text-8xl font-semibold"
-                        >Durango</motion.span>
-                    </h1>
-                    <div className="flex items-center gap-4 lg:gap-6">
-                        <motion.div
-                            initial={{ opacity: 0, x: -20 }}
-                            whileInView={{ opacity: 1, x: 0 }}
-                            viewport={{ once: true }}
-                            transition={{ duration: 0.5, delay: 0.2 }}
-                            className="flex-1 xl:flex-none"
-                        >
-                            <Button className="w-full h-auto bg-sbr-green font-bold xl:text-base xl:px-8 py-3" asChild>
-                                <Link to="/propiedades">Ver Propiedades</Link>
-                            </Button>
-                        </motion.div>
-                        <motion.div
-                            initial={{ opacity: 0, x: -20 }}
-                            whileInView={{ opacity: 1, x: 0 }}
-                            viewport={{ once: true }}
-                            transition={{ duration: 0.5, delay: 0.3 }}
-                            className="flex-1 xl:flex-none"
-                        >
-                            <Button className="w-full h-auto bg-sbr-blue-light xl:text-base text-on-primary xl:px-8 py-3" asChild>
-                                <Link to="/contacto">Vende tu casa</Link>
-                            </Button>
-                        </motion.div>
-                    </div>
-                </div>
-            </div>
-        </section>
+        </MotionConfig>
     );
 }
 
-function FeaturedListings({ items, visibleCount }: { items: TResolvedFeaturedItem[]; visibleCount: number; }) {
-    const [expanded, setExpanded] = useState(false);
+/* ------------------------------------------------------------------ */
 
-    if (items.length === 0) return null;
+function Hero() {
+    const navigate = useNavigate();
+    const [tipo, setTipo] = useState<Tipo>("todas");
+    const [q, setQ] = useState("");
+    const { data } = useQuery(countQuery);
 
-    const visible = items.slice(0, visibleCount);
-    // Featured order decides which cover video plays first.
-    const priority = new Map(items.map((item, i) => [item.id, i]));
-    const collapsed = items.slice(visibleCount);
-    // First 3 cards keep the original hero composition; the rest flow in a grid.
-    const heroItems = visible.slice(0, 3);
-    const gridItems = visible.slice(3);
+    const submit = (e: FormEvent) => {
+        e.preventDefault();
+        navigate({
+            to: "/propiedades",
+            search: {
+                q: q.trim() || undefined,
+                propType: tipo === "todas" ? undefined : tipo,
+            },
+        });
+    };
 
     return (
-        <section className="py-32 px-6 md:px-12 bg-surface-container-low">
-            <div className="@container max-w-7xl mx-auto">
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-16 gap-6">
+        <section className="relative isolate flex min-h-[92svh] items-end overflow-hidden bg-sbr-navy-950 pb-10 pt-32 sm:pb-16">
+            <motion.img
+                src="/hero.webp"
+                alt=""
+                aria-hidden
+                fetchPriority="high"
+                initial={{ scale: 1.08, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: "spring", bounce: 0, duration: 1.6 }}
+                className="absolute inset-0 -z-10 size-full object-cover"
+            />
+            <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgb(4_25_44/0.55)_0%,rgb(4_25_44/0.05)_30%,rgb(4_25_44/0.3)_55%,rgb(4_25_44/0.92)_100%)]" />
+            <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgb(4_25_44/0.78)_0%,rgb(4_25_44/0.45)_40%,transparent_70%)]" />
+
+            <div className="mx-auto w-full max-w-7xl px-5 sm:px-8">
+                <div className="grid items-end gap-10 lg:grid-cols-[1fr_auto]">
                     <div>
-                        <span className="text-label-md text-primary mb-3 block">Oportunidades únicas</span>
-                        <h2 className="text-headline-lg">Destacados para ti</h2>
-                    </div>
-                    <Link to="/propiedades" className="flex shrink-0 items-center gap-1 text-sm text-sbr-blue-dark leading-0">
-                        <span>Ver todas las propiedades</span>
-                        <ArrowRight className="size-4" />
-                    </Link>
-                </div>
+                        <motion.p
+                            initial={{ opacity: 0, y: 12 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: 0.15 }}
+                            className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-white/90 backdrop-blur"
+                        >
+                            <span className="size-1.5 rounded-full bg-sbr-green" /> Sibra
+                            Inmobiliaria · Durango
+                        </motion.p>
+                        <motion.h1
+                            initial={{ opacity: 0, y: 24 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: 0.22, duration: 0.8 }}
+                            className="mt-5 max-w-3xl text-[clamp(2.75rem,8vw,6.25rem)] font-extrabold text-white"
+                        >
+                            Casas en todo <span className="text-sbr-green">Durango</span>
+                        </motion.h1>
+                        <motion.p
+                            initial={{ opacity: 0, y: 16 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: 0.32 }}
+                            className="mt-5 max-w-xl text-lg leading-relaxed text-white/80"
+                        >
+                            Encuentra casa, departamento o terreno con asesoría de principio a
+                            fin — y precalificación incluida.
+                        </motion.p>
 
-                {/* Every card is 16:9 so uploaded 16:9 media fills it without cropping.
-                    Columns follow the container width (the tablet sidebar narrows it).
-                    With 3 cards, wide containers put the main card beside a column of
-                    two: that column's width makes two stacked 16:9 cards plus the gap
-                    exactly as tall as the 16:9 main card (side = (100% - gap * 25/9) / 3). */}
-                <div
-                    className={cn(
-                        "grid grid-cols-1 gap-6",
-                        heroItems.length > 1 && "@min-[40rem]:grid-cols-2",
-                        heroItems.length === 3 &&
-                            "@5xl:grid-cols-[minmax(0,1fr)_calc((100%_-_24px*25/9)/3)]",
-                    )}
-                >
-                    {/* Main Card */}
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.98 }}
-                        whileInView={{ opacity: 1, scale: 1 }}
-                        viewport={{ once: true, amount: 0.3 }}
-                        transition={{ duration: 0.5 }}
-                        className={cn(
-                            "relative overflow-hidden group aspect-video shadow-2xl",
-                            heroItems.length === 3 && "@min-[40rem]:col-span-2 @5xl:col-span-1 @5xl:row-span-2",
-                        )}
+                        {/* Search is the hero's primary action, not a decoration */}
+                        <motion.form
+                            onSubmit={submit}
+                            role="search"
+                            initial={{ opacity: 0, y: 20, filter: "blur(10px)" }}
+                            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                            transition={{ delay: 0.42, duration: 0.7 }}
+                            className="material-dark mt-8 max-w-2xl rounded-[1.5rem] p-2.5 shadow-[var(--shadow-float)]"
+                        >
+                            <div className="px-1.5 pb-2.5 pt-1">
+                                <Segmented<Tipo>
+                                    label="Tipo de propiedad"
+                                    tone="glass"
+                                    layoutId="hero-tipo"
+                                    value={tipo}
+                                    onChange={setTipo}
+                                    options={[
+                                        { value: "todas", label: "Todas" },
+                                        { value: "casa", label: "Casas" },
+                                        { value: "terreno", label: "Terrenos" },
+                                        { value: "apartamento", label: "Deptos." },
+                                    ]}
+                                />
+                            </div>
+                            <div className="flex gap-2">
+                                <label className="relative flex-1">
+                                    <span className="sr-only">
+                                        Buscar por colonia, calle o ciudad
+                                    </span>
+                                    <MapPin className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-ink-3" />
+                                    <input
+                                        value={q}
+                                        onChange={(e) => setQ(e.target.value)}
+                                        placeholder="Colonia, calle o ciudad"
+                                        className="h-14 w-full rounded-2xl bg-white pl-12 pr-4 text-base text-ink placeholder:text-ink-3 focus:outline-none focus:ring-4 focus:ring-sbr-blue-light/40"
+                                    />
+                                </label>
+                                <button
+                                    type="submit"
+                                    className="btn btn-green h-14 rounded-2xl px-5 sm:px-7"
+                                >
+                                    <Search className="size-5" />
+                                    <span className="hidden sm:inline">Buscar</span>
+                                </button>
+                            </div>
+                        </motion.form>
+
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            transition={{ delay: 0.6 }}
+                            className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-white/80"
+                        >
+                            <Link
+                                to="/vende-tu-casa"
+                                className="group inline-flex items-center gap-1.5 font-semibold text-white"
+                            >
+                                ¿Quieres vender? Valuamos tu casa
+                                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+                            </Link>
+                            <Link to="/precalificaciones" className="hover:text-white">
+                                Precalifícate gratis
+                            </Link>
+                        </motion.div>
+                    </div>
+
+                    {/* Live facts card */}
+                    <motion.dl
+                        initial={{ opacity: 0, x: 20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: 0.55 }}
+                        className="material-dark hidden grid-cols-2 divide-x divide-white/15 rounded-2xl text-white lg:grid"
                     >
-                        <FeaturedCard item={heroItems[0]} priority={0} />
-                    </motion.div>
-
-                    {/* Side Cards */}
-                    {heroItems.slice(1).map((item, idx) => (
-                        <motion.div
-                            key={item.id}
-                            initial={{ opacity: 0, x: 20 }}
-                            whileInView={{ opacity: 1, x: 0 }}
-                            viewport={{ once: true, amount: 0.3 }}
-                            transition={{ delay: idx * 0.1, duration: 0.5 }}
-                            className="relative overflow-hidden group aspect-video shadow-xl"
-                        >
-                            <FeaturedCard item={item} priority={priority.get(item.id)} />
-                        </motion.div>
-                    ))}
+                        <div className="px-6 py-5">
+                            <dt className="text-xs uppercase tracking-[0.12em] text-white/70">
+                                Años de experiencia
+                            </dt>
+                            <dd className="font-display mt-1 text-4xl font-bold tracking-tight">
+                                15+
+                            </dd>
+                        </div>
+                        <div className="px-6 py-5">
+                            <dt className="text-xs uppercase tracking-[0.12em] text-white/70">
+                                Disponibles hoy
+                            </dt>
+                            <dd className="font-display mt-1 text-4xl font-bold tracking-tight tabular-nums">
+                                {data?.pagination.total ?? "—"}
+                            </dd>
+                        </div>
+                    </motion.dl>
                 </div>
-
-                {gridItems.length > 0 && <FeaturedGrid items={gridItems} priority={priority} />}
-
-                <AnimatePresence initial={false}>
-                    {expanded && collapsed.length > 0 && (
-                        <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: "auto" }}
-                            exit={{ opacity: 0, height: 0 }}
-                            transition={{ duration: 0.35 }}
-                            className="overflow-hidden"
-                        >
-                            <FeaturedGrid items={collapsed} priority={priority} />
-                        </motion.div>
-                    )}
-                </AnimatePresence>
-
-                {collapsed.length > 0 && (
-                    <div className="flex justify-center mt-10">
-                        <Button
-                            variant="outline"
-                            className="gap-2"
-                            onClick={() => setExpanded((prev) => !prev)}
-                        >
-                            <span>{expanded ? "Ver menos destacados" : "Ver más destacados"}</span>
-                            <ChevronDown className={cn("size-4 transition-transform", expanded && "rotate-180")} />
-                        </Button>
-                    </div>
-                )}
             </div>
         </section>
     );
 }
 
-function FeaturedGrid({ items, priority }: { items: TResolvedFeaturedItem[]; priority: Map<string, number> }) {
+/* ------------------------------------------------------------------ */
+
+function SectionHeader({
+    eyebrow,
+    title,
+    action,
+}: {
+    eyebrow: string;
+    title: string;
+    action?: ReactNode;
+}) {
     return (
-        <div className="grid grid-cols-1 @min-[40rem]:grid-cols-2 @5xl:grid-cols-3 gap-6 mt-6">
-            {items.map((item, idx) => (
-                <motion.div
-                    key={item.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, amount: 0.3 }}
-                    transition={{ delay: (idx % 3) * 0.1, duration: 0.5 }}
-                    className="relative overflow-hidden group aspect-video shadow-xl"
-                >
-                    <FeaturedCard item={item} priority={priority.get(item.id)} />
-                </motion.div>
-            ))}
+        <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+                <p className="eyebrow">{eyebrow}</p>
+                <h2 className="mt-2 text-[clamp(2rem,4vw,3rem)] font-extrabold">{title}</h2>
+            </div>
+            {action}
         </div>
     );
 }
 
-function AboutSection() {
+function Featured() {
+    const { data, isPending, isError } = useQuery(getFeaturedContentOpts);
+    const [expanded, setExpanded] = useState(false);
+    const all = data?.items ?? [];
+    const visibleCount = data?.visibleCount || 6;
+    const items = all.slice(0, visibleCount);
+    const more = all.slice(visibleCount);
+    if (isError || (!isPending && all.length === 0)) return null;
     return (
-        <section className="py-40 px-6 md:px-12 bg-surface overflow-hidden">
-            <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center gap-24">
-                <div className="md:w-1/2 relative">
+        <section className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-28">
+            <Reveal>
+                <SectionHeader
+                    eyebrow="Oportunidades únicas"
+                    title="Destacados para ti"
+                    action={
+                        <Link to="/propiedades" className="btn btn-ghost">
+                            Ver todas las propiedades <ArrowRight className="size-4" />
+                        </Link>
+                    }
+                />
+            </Reveal>
+            <div className="snap-row -mx-5 mt-10 auto-cols-[min(84vw,380px)] gap-5 px-5 pb-4 [scroll-padding-inline:1.25rem] sm:-mx-8 sm:px-8 lg:mx-0 lg:grid-flow-row lg:grid-cols-3 lg:overflow-visible lg:px-0">
+                {isPending
+                    ? Array.from({ length: 3 }, (_, i) => <PropertyCardSkeleton key={i} />)
+                    : items.map((it, i) => <FeaturedCard key={it.id} item={it} index={i} />)}
+            </div>
+
+            {/* Items past the panel's visible count unfold on request */}
+            <AnimatePresence initial={false}>
+                {expanded && more.length > 0 && (
                     <motion.div
-                        initial={{ opacity: 0, scale: 0.9 }}
-                        whileInView={{ opacity: 1, scale: 1 }}
-                        viewport={{ once: true }}
-                        className="relative z-10 rounded-lg overflow-hidden shadow-[0_48px_100px_-24px_rgba(0,0,0,0.3)]"
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ type: "spring", bounce: 0, duration: 0.4 }}
+                        className="overflow-hidden"
                     >
-                        <img
-                            src="/masquemetroscuadrados.jpg"
-                            alt="Our Team"
-                            referrerPolicy="no-referrer" />
+                        <div className="grid gap-5 pt-5 sm:grid-cols-2 lg:grid-cols-3">
+                            {more.map((it, i) => (
+                                <FeaturedCard key={it.id} item={it} index={visibleCount + i} />
+                            ))}
+                        </div>
                     </motion.div>
-                    <div className="absolute -bottom-10 -right-10 glass p-10 rounded-xl z-20 shadow-2xl hidden md:block">
-                        <p className="text-5xl font-headline font-extrabold text-primary mb-1">15+</p>
-                        <p className="text-label-md text-on-surface-variant">Años de excelencia</p>
-                    </div>
+                )}
+            </AnimatePresence>
+            {more.length > 0 && (
+                <div className="mt-8 flex justify-center">
+                    <button
+                        type="button"
+                        onClick={() => setExpanded((v) => !v)}
+                        aria-expanded={expanded}
+                        className="btn btn-ghost"
+                    >
+                        {expanded ? "Ver menos destacados" : "Ver más destacados"}
+                        <ChevronDown
+                            className={`size-4 transition-transform ${expanded ? "rotate-180" : ""}`}
+                        />
+                    </button>
                 </div>
+            )}
+        </section>
+    );
+}
 
-                <div className="md:w-1/2">
-                    <span className="text-label-md text-primary mb-6 block">LEGADO SIBRA</span>
-                    <h2 className="text-display-md mb-10">
-                        Más que metros cuadrados.<br />
-                        <span className="text-outline-variant">Espacios que elevan tu estilo de vida.</span>
-                    </h2>
-                    <p className="text-on-surface-variant text-xl leading-relaxed mb-12">
-                        En sibra.mx entendemos que una propiedad no es solo una inversión:
-                        es el escenario donde se construye tu vida.
-                        Combinamos análisis profundo del mercado con una curaduría estética
-                        excepcional para ofrecerte espacios únicos,
-                        pensados para destacar, inspirar y trascender.
+function FeaturedCard({ item, index }: { item: TResolvedFeaturedItem; index: number }) {
+    const m = item.meta;
+    const isProperty = item.kind === "property" && !!m;
+    const land = isProperty && !m?.beds && !m?.baths;
+    // Featured order decides which cover video plays first.
+    const { containerRef, videoElement, controls } = useFeaturedVideo(item.video, index);
+    const inner = (
+        <div className="relative aspect-[4/5] overflow-hidden rounded-xl">
+            {item.imageAsset ? (
+                <SmartImage
+                    asset={item.imageAsset}
+                    sizes="(min-width: 1024px) 400px, 84vw"
+                    target={1080}
+                    alt={item.title}
+                    className="size-full transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.04]"
+                />
+            ) : item.image ? (
+                <FadeImage
+                    src={featuredImageSrc(item.image) ?? ""}
+                    alt={item.title}
+                    className="size-full transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.04]"
+                />
+            ) : (
+                <div className="size-full bg-gradient-to-br from-sbr-blue-100 to-sbr-blue-50" />
+            )}
+            {videoElement}
+            <div className="absolute inset-0 bg-gradient-to-t from-sbr-navy-950/90 via-sbr-navy-950/10 to-transparent" />
+            <span className="chip absolute left-4 top-4 bg-sbr-green text-sbr-navy-950">
+                {isProperty
+                    ? m?.contract === "renta"
+                        ? "Renta"
+                        : "Venta"
+                    : featuredKindLabel(item.kind)}
+            </span>
+            {!item.video && (
+                <span className="material absolute right-4 top-4 grid size-10 place-items-center rounded-full text-ink opacity-0 transition-opacity group-hover:opacity-100">
+                    <ArrowUpRight className="size-5" />
+                </span>
+            )}
+            <div className="absolute inset-x-0 bottom-0 p-5 text-white">
+                {isProperty && m?.price ? (
+                    <>
+                        <p className="font-display text-3xl font-extrabold tracking-tight tabular-nums">
+                            {formatPrice(m.price)}
+                        </p>
+                        <h3 className="mt-1.5 line-clamp-2 text-base font-semibold text-white">
+                            {item.title}
+                        </h3>
+                    </>
+                ) : (
+                    <h3 className="line-clamp-2 text-2xl font-extrabold text-white">
+                        {item.title}
+                    </h3>
+                )}
+                {isProperty ? (
+                    <p className="mt-3 flex flex-wrap gap-x-4 text-sm text-white/80">
+                        {!land && <span>{m?.beds} rec.</span>}
+                        {!land && <span>{m?.baths} baños</span>}
+                        {(m?.sqMt ?? 0) > 0 && <span>{formatArea(m!.sqMt!)}</span>}
+                        {land && <span>Terreno</span>}
                     </p>
-
-                    <div className="space-y-6 mb-12">
-                        {[
-                            "Estrategias de adquisición totalmente personalizadas",
-                            "Acceso exclusivo a oportunidades fuera del mercado",
-                            "Acompañamiento integral de principio a fin"
-                        ].map((item, i) => (
-                            <div key={i} className="flex items-center gap-4">
-                                <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center">
-                                    <Check size={14} className="text-primary" />
-                                </div>
-                                <span className="font-headline font-bold text-lg">{item}</span>
-                            </div>
-                        ))}
-                    </div>
-
-                    <Button
-                        className="bg-on-surface text-white font-headline font-bold hover:bg-slate-800  transition-all shadow-xl active:scale-95"
-                        asChild
-                    >
-                        <Link to="/nosotros">Conoce nuestra historia</Link>
-                    </Button>
-                </div>
+                ) : (
+                    item.subtitle && (
+                        <p className="mt-2 line-clamp-2 text-sm text-white/80">
+                            {item.subtitle}
+                        </p>
+                    )
+                )}
             </div>
-        </section>
+        </div>
+    );
+    return (
+        <Reveal delay={Math.min(index, 3) * 0.06}>
+            {/* Video controls sit beside the link, not inside it (no buttons in <a>). */}
+            <div ref={containerRef} className="relative">
+                {item.external ? (
+                    <a
+                        href={item.href}
+                        className="group pressable block"
+                        target="_blank"
+                        rel="noreferrer"
+                    >
+                        {inner}
+                    </a>
+                ) : (
+                    <Link to={item.href} className="group pressable block">
+                        {inner}
+                    </Link>
+                )}
+                {controls}
+            </div>
+        </Reveal>
     );
 }
 
-const serviceList = [
+/* ------------------------------------------------------------------ */
+
+const SERVICES = [
     {
-        icon: ProjectsIcon,
-        title: "Desarrollos",
-        description: "Encuentra un lugar para tu familia o conoces los desarrollos que el equipo de SIBRA tiene en la ciudad.",
-        link: "/proyectos",
-    },
-    {
-        icon: HomeIcon,
+        icon: KeyRound,
         title: "Comprar",
-        description: "¿Buscas una casa, apartamento o alguna vivienda para ti y tu familia? ¡En SIBRA tenemos las mejores opciones para que encuentres la casa de tus sueños!",
-        link: "/propiedades",
+        body: "Casas, departamentos y viviendas para ti y tu familia, con un asesor que te acompaña en cada visita.",
+        to: "/propiedades",
+        cta: "Explorar propiedades",
+        tone: "blue",
     },
     {
-        icon: SellHomeIcon,
+        icon: Tag,
         title: "Vender",
-        description: "Si lo que buscas es vender tu propiedad, SIBRA es tu solución inteligente. Con nuestra plataforma, podrás vender tu casa, apartamento o vivienda de manera rápida y sencilla.",
-        link: "/vende-tu-casa",
+        body: "Vende tu propiedad de forma rápida y al mejor precio. Nosotros nos encargamos de todo el proceso.",
+        to: "/vende-tu-casa",
+        cta: "Valuar mi casa",
+        tone: "green",
     },
     {
-        icon: LoanIcon,
+        icon: Calculator,
         title: "Precalificaciones",
-        description: "En SIBRA, estamos comprometidos en ayudarte a encontrar la vivienda de tus sueños. Por eso, te asesoramos y apoyamos en todo el proceso para financiar tu casa.",
-        link: "/precalificaciones",
+        body: "Te asesoramos para financiar tu casa: Infonavit, Fovissste o crédito bancario.",
+        to: "/precalificaciones",
+        cta: "Precalificarme",
+        tone: "plain",
     },
-];
+    {
+        icon: Building2,
+        title: "Desarrollos",
+        body: "Conoce los terrenos y desarrollos que el equipo Sibra tiene en la ciudad.",
+        to: "/proyectos",
+        cta: "Ver proyectos",
+        tone: "plain",
+    },
+] as const;
 
-function ServiceSection() {
+function Services() {
     return (
-        <section className="relative z-0 bg-surface-container-low px-6 py-12 xl:py-32 2xl:py-56 space-y-6">
-            <h2 className="sr-only">Nuestros servicios</h2>
-            <div className="max-w-8xl grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 auto-rows-auto gap-6 xl:px-6 mx-auto">
-                {
-                    serviceList.map((service, i) => (
-                        <motion.div
-                            className="max-w-sm mx-auto"
-                            initial={{ y: 20, opacity: 0 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true, amount: 0.3 }}
-                            transition={{ duration: 0.5, delay: 0.1 * i }}
-                            key={service.title}
-                        >
-                            <Card className="h-full">
-                                <CardContent className="h-full flex flex-col gap-y-4">
-                                    <div className="basis-2/5 grow-0 flex items-center justify-center w-40 aspect-square text-sbr-green rounded-full mx-auto">
-                                        <service.icon className="size-40 xl:size-32" />
-                                    </div>
-                                    <div className="basis-full space-y-2.5">
-                                        <h3 className="text-2xl lg:text-3xl xl:text-2xl font-bold text-center">{service.title}</h3>
-                                        <p className="xl:text-sm text-current/60 tracking-tight leading-relaxed px-6">{service.description}</p>
-                                    </div>
-                                    <div className="flex flex-1 mt-auto justify-center">
-                                        <SecondaryLinkButton label="Más Información" to={service.link} />
-                                    </div>
-                                </CardContent>
-                            </Card>
-                        </motion.div>
-                    ))
-                }
-            </div>
-        </section>
-    );
-}
-
-function QuoteSection() {
-    return (
-        <section className="relative z-0">
-            <div className="absolute inset-0 z-0">
-                <img
-                    className="w-full h-full object-cover object-center"
-                    src="/sample.webp"
-                    alt=""
-                />
-            </div>
-            <div className="relative z-10 text-gray-100 text-center bg-linear-to-b from-sbr-blue-dark/90 to-sbr-blue/90 px-6 sm:px-8 pt-24 sm:pt-32 xl:pt-64 py-18 sm:py-24 xl:py-32 space-y-1 sm:space-y-3 xl:space-y-6">
-                <h2 className="relative text-3xl sm:text-4xl xl:text-5xl font-semibold">
-                    <span className="absolute -top-12 xl:-top-16 left-1/2 -translate-x-1/2 text-8xl xl:text-9xl text-red-600">
-                        "
-                    </span>
-                    <span>Tu Solución Inteligente en Bienes Raíces"</span>
-                </h2>
-                <p className="text-xl sm:text-2xl xl:text-3xl font-medium">SIBRA</p>
-            </div>
-        </section>
-    );
-}
-
-function CTASection() {
-    return (
-        <section className="bg-sbr-blue-dark py-24 px-8 text-white relative overflow-hidden">
-            <div className="absolute inset-0 opacity-10">
-                <img
-                    className="w-full h-full object-cover"
-                    data-alt="subtle abstract architectural pattern with repeating geometric lines and curves"
-                    src="https://lh3.googleusercontent.com/aida-public/AB6AXuDTc0pqjrHSm1h_dmQow6HbIgH8UGJSHoP5gMq_W-oJlTHofFh0j_PFwh-RCkvsrKg1pfZyu8pmzIE-qr1sr6zMEfdn3OUpmWeW-sLo_qZPF5bB7RZXoB_1vu8RPxgh9ZKe9Wb6HT9KeDZQ61Y9L4qDOQx1y0PQdjppoLdGrS2VZcYjRuSzotfXYw-0DLm3_-uOfPmYgR7uN9FmTKYpYMVKkHe0DPHj4pXb--MssZhjvOlH_wK6bv1B-W45iPMzksohworxg0zGQ4Y"
-                />
-            </div>
-            <div className="max-w-5xl mx-auto text-center relative z-10">
-                <h2 className="font-headline text-4xl md:text-5xl font-extrabold mb-6 tracking-tighter">¿Preparado para enamorarte a primera vista… de tu próxima propiedad?</h2>
-                <p className="text-primary-fixed text-lg mb-12 max-w-2xl mx-auto">
-                    Únete a nuestra red privada y sé el primero en descubrir las oportunidades más exclusivas de México, antes de que anyone más pueda acceder a ellas.
-                </p>
-                <div className="flex flex-col sm:flex-row justify-center gap-4">
-                    <Link
-                        className="bg-white text-primary px-10 py-4 rounded-lg font-headline font-bold hover:bg-primary-fixed transition-all"
-                        to="/propiedades"
-                    >
-                        Explorar propiedades
-                    </Link>
-                    <Link
-                        className="border border-white/30 text-white px-10 py-4 rounded-lg font-headline font-bold hover:bg-white/10 transition-all"
-                        to="/contacto"
-                    >
-                        Contáctar a un agente
-                    </Link>
+        <section className="bg-white py-20 sm:py-28">
+            <div className="mx-auto max-w-7xl px-5 sm:px-8">
+                <Reveal>
+                    <SectionHeader
+                        eyebrow="Nuestros servicios"
+                        title="Todo lo que necesitas, en un solo lugar"
+                    />
+                </Reveal>
+                <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                    {SERVICES.map((s, i) => {
+                        const Icon = s.icon;
+                        const styles =
+                            s.tone === "blue"
+                                ? "bg-sbr-blue text-white [--muted:rgb(255_255_255/0.78)]"
+                                : s.tone === "green"
+                                  ? "bg-sbr-green text-sbr-navy-950 [--muted:rgb(4_25_44/0.75)]"
+                                  : "bg-canvas text-ink ring-1 ring-line [--muted:var(--color-ink-2)]";
+                        return (
+                            <Reveal key={s.title} delay={i * 0.06} className="h-full">
+                                <Link
+                                    to={s.to}
+                                    className={`group pressable flex h-full min-h-72 flex-col rounded-xl p-6 ${styles}`}
+                                >
+                                    <span
+                                        className={`grid size-12 place-items-center rounded-2xl ${s.tone === "plain" ? "bg-white text-sbr-blue shadow-sm" : "bg-white/20"}`}
+                                    >
+                                        <Icon className="size-6" />
+                                    </span>
+                                    <h3 className="mt-6 text-2xl font-bold">{s.title}</h3>
+                                    <p className="mt-2 text-[0.9375rem] leading-relaxed text-[var(--muted)]">
+                                        {s.body}
+                                    </p>
+                                    <span className="mt-auto inline-flex items-center gap-1.5 pt-6 text-sm font-semibold">
+                                        {s.cta}
+                                        <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+                                    </span>
+                                </Link>
+                            </Reveal>
+                        );
+                    })}
                 </div>
             </div>
         </section>
     );
 }
 
-function RouteComponent() {
-    const { data: featured } = useSuspenseQuery(getFeaturedContentOpts);
+/* ------------------------------------------------------------------ */
 
+function Legacy() {
+    const points = [
+        "Estrategias de compra totalmente personalizadas",
+        "Acceso a oportunidades antes de que salgan al mercado",
+        "Acompañamiento legal y financiero de principio a fin",
+    ];
     return (
-        <main>
-            <HeroSection />
-            <FeaturedListings items={featured.items} visibleCount={featured.visibleCount} />
-            <AboutSection />
-            <ServiceSection />
-            <CTASection />
-            <QuoteSection />
-        </main>
+        <section className="relative overflow-hidden bg-sbr-navy text-white">
+            <div className="pointer-events-none absolute -right-40 -top-40 size-[36rem] rounded-full bg-sbr-blue-light/30 blur-3xl" />
+            <div className="relative mx-auto grid max-w-7xl gap-12 px-5 py-20 sm:px-8 sm:py-28 lg:grid-cols-2 lg:items-center">
+                <Reveal>
+                    <div className="relative">
+                        <div
+                            className="grid aspect-[5/4] grid-cols-5 grid-rows-5 gap-3"
+                            aria-hidden
+                        >
+                            <div className="col-span-3 row-span-5 overflow-hidden rounded-xl bg-white/5">
+                                <img
+                                    src="/hero.webp"
+                                    alt=""
+                                    className="size-full object-cover object-[30%_center]"
+                                    loading="lazy"
+                                />
+                            </div>
+                            <div className="col-span-2 row-span-3 grid place-content-center rounded-xl bg-sbr-green p-6 text-sbr-navy-950">
+                                <p className="font-display text-[clamp(3.5rem,7vw,5.5rem)] font-extrabold leading-none tracking-[-0.05em]">
+                                    15+
+                                </p>
+                                <p className="mt-2 text-xs font-bold uppercase tracking-[0.14em]">
+                                    Años de excelencia
+                                </p>
+                            </div>
+                            <div className="col-span-2 row-span-2 flex flex-col justify-end rounded-xl bg-white/10 p-5">
+                                <LandPlot className="size-7 text-sbr-green" />
+                                <p className="mt-3 text-sm font-semibold leading-snug text-white">
+                                    Durango, Mazatlán y en crecimiento
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </Reveal>
+                <Reveal delay={0.08}>
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-sbr-green">
+                        Legado Sibra
+                    </p>
+                    <h2 className="mt-3 text-[clamp(2rem,4vw,3.25rem)] font-extrabold text-white">
+                        Más que metros cuadrados. Espacios que elevan tu estilo de vida.
+                    </h2>
+                    <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/75">
+                        Una propiedad no es solo una inversión: es el escenario donde se
+                        construye tu vida. Combinamos análisis del mercado local con una
+                        selección cuidada para ofrecerte espacios pensados para destacar.
+                    </p>
+                    <ul className="mt-8 space-y-4">
+                        {points.map((t) => (
+                            <li key={t} className="flex gap-3">
+                                <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-sbr-green text-sbr-navy-950">
+                                    <Check className="size-4" strokeWidth={3} />
+                                </span>
+                                <span className="text-white/90">{t}</span>
+                            </li>
+                        ))}
+                    </ul>
+                    <Link to="/nosotros" className="btn btn-glass mt-10">
+                        Conoce nuestra historia <ArrowRight className="size-4" />
+                    </Link>
+                </Reveal>
+            </div>
+        </section>
+    );
+}
+
+function FinalCta() {
+    return (
+        <section className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-28">
+            <Reveal>
+                <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-sbr-blue to-sbr-blue-light px-6 py-16 text-center text-white sm:px-16">
+                    <HomeIcon className="pointer-events-none absolute -bottom-10 -left-6 size-56 text-white/[0.06]" />
+                    <h2 className="mx-auto max-w-3xl text-[clamp(2rem,4.5vw,3.5rem)] font-extrabold text-white">
+                        ¿Listo para enamorarte a primera vista de tu próxima propiedad?
+                    </h2>
+                    <p className="mx-auto mt-5 max-w-xl text-lg text-white/80">
+                        Únete a nuestra red y sé el primero en conocer las nuevas oportunidades,
+                        antes de que nadie más pueda acceder a ellas.
+                    </p>
+                    <div className="mt-9 flex flex-wrap justify-center gap-3">
+                        <Link to="/propiedades" className="btn btn-green">
+                            Explorar propiedades <ArrowRight className="size-4" />
+                        </Link>
+                        <Link
+                            to="/contacto"
+                            className="btn border border-white/30 bg-white/10 text-white hover:bg-white/20"
+                        >
+                            Contactar a un agente
+                        </Link>
+                    </div>
+                </div>
+            </Reveal>
+        </section>
     );
 }

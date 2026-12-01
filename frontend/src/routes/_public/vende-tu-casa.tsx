@@ -1,77 +1,94 @@
-import { InfoForm } from '@/components/contact/InfoForm';
-import { useUIStore } from '@/stores/uiStore';
-import { createFileRoute } from '@tanstack/react-router'
-import { motion } from 'motion/react';
-import { useEffect } from 'react';
+import { createFileRoute } from "@tanstack/react-router";
+import { FileText, Handshake, PhoneCall } from "lucide-react";
+import { waLink } from "@/lib/siteFormat";
+import { SitePage } from "@/components/site/SitePage";
+import { PageHero, SectionTitle } from "@/components/site/PageHero";
+import { LeadForm, sendContactRequest } from "@/components/site/LeadForm";
+import { Steps } from "@/components/site/Steps";
+import { Reveal } from "@/components/site/ui";
+import { ClosingBand } from "@/components/site/ClosingBand";
 
-export const Route = createFileRoute('/_public/vende-tu-casa')({
-    component: RouteComponent,
+export const Route = createFileRoute("/_public/vende-tu-casa")({
+    component: SellPage,
     head: () => ({
-        meta: [{
-            title: "Vende tu casa | Sibra Inmobiliaria",
-        }],
-        links: [{
-            rel: "preload",
-            href: "/agent_showcase_3.webp",
-            as: "image",
-            fetchpriority: "high",
-        }],
+        meta: [{ title: "Vende tu casa | Sibra Inmobiliaria" }],
+        links: [
+            {
+                rel: "preload",
+                href: "/agent_showcase_3.webp",
+                as: "image",
+                fetchPriority: "high",
+            },
+        ],
     }),
-})
+});
 
-function RouteComponent() {
-    const { setHeaderFloating, setHeaderComplementProps } = useUIStore();
-
-    useEffect(() => {
-        setHeaderFloating(true);
-        setHeaderComplementProps({ complementType: "none" });
-    }, [])
-
+function SellPage() {
     return (
-        <main>
-            <section className="relative z-0 h-dvh py-16 sm:py-24 px-6 sm:px-12 lg:px-20 xl:pt-32 xl:pb-52 transistion-[height] duration-100">
-                <div className="absolute z-0 inset-0 w-full h-full bg-[url('/agent_showcase_3.webp')] bg-center bg-fixed bg-size-[auto_100%] brightness-70">
-                </div>
-                <div className="absolute z-0 inset-0 bg-surface-bright/8 backdrop-blur-xs"></div>
-                <div className="contents h-full lg:flex lg:items-center lg:gap-40 lg:max-w-7xl mx-auto">
-                    <div className="relative z-10 max-w-2xl xl:max-w-none xl:flex-1 xl:basis-3/5 text-white pt-6 mb-16 mx-auto xl:mx-0">
-                        <motion.span
-                            className="uppercase tracking-[0.1em] text-xs font-semibold block mb-2"
-                            initial={{ opacity: 0, y: 30 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true }}
-                            transition={{ duration: 0.7, delay: 0.1 }}
-                        >Dejanos tus datos y nos pondremos en contacto</motion.span>
-                        <motion.h1
-                            className="text-6xl md:text-7xl font-headline font-extrabold tracking-tight leading-[1.1] text-on-background lg:mb-6 text-shadow-lg"
-                            initial={{ opacity: 0, y: 30 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true }}
-                            transition={{ duration: 0.7 }}
-                        >
-                            Cuentanos sobre tu <span className="text-sbr-green uppercase">propiedad.</span>
-                        </motion.h1>
-                        <p className="hidden xl:block text-lg text-current/80 font-medium max-w-md leading-relaxed text-shadow-lg">
-                            Nuestro equipo de expertos está listo para conseguir el comprador de tu propiedad.
-                        </p>
+        <SitePage hero>
+            <PageHero
+                variant="photo"
+                image="/agent_showcase_3.webp"
+                eyebrow="Vende con Sibra"
+                title={
+                    <>
+                        Cuéntanos sobre tu <span className="text-sbr-green">propiedad.</span>
+                    </>
+                }
+                sub="Nuestro equipo de expertos está listo para conseguir el comprador de tu propiedad, de forma rápida y al mejor precio."
+                aside={
+                    <LeadForm
+                        title="Déjanos tus datos"
+                        description="Un asesor te llamará para conocer tu propiedad."
+                        submitLabel="Enviar datos"
+                        send={sendContactRequest("venta")}
+                        fallback={(d) =>
+                            waLink(
+                                "6181941145",
+                                `Hola, soy ${d.name}. Quiero vender mi propiedad. Mi teléfono: ${d.phone}.`,
+                            )
+                        }
+                    />
+                }
+            />
+
+            <section className="bg-white py-20 sm:py-28">
+                <div className="mx-auto max-w-7xl px-5 sm:px-8">
+                    <Reveal>
+                        <SectionTitle
+                            eyebrow="Cómo funciona"
+                            title="Nosotros nos encargamos de todo el proceso"
+                        />
+                    </Reveal>
+                    <div className="mt-12">
+                        <Steps
+                            steps={[
+                                {
+                                    icon: FileText,
+                                    title: "Déjanos tus datos",
+                                    body: "Llena el formulario con tu nombre y teléfono. Toma menos de un minuto.",
+                                },
+                                {
+                                    icon: PhoneCall,
+                                    title: "Conocemos tu propiedad",
+                                    body: "Un asesor te llama para entender lo que vendes y acordar los siguientes pasos.",
+                                },
+                                {
+                                    icon: Handshake,
+                                    title: "Te acompañamos hasta la venta",
+                                    body: "Promovemos tu propiedad y te acompañamos hasta cerrar con el comprador.",
+                                },
+                            ]}
+                        />
                     </div>
-                    <motion.div
-                        className="relative z-10 xl:flex-1 xl:basis-2/5"
-                        initial={{ opacity: 0, y: 30 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ duration: 0.7, delay: 0.2 }}
-                    >
-                        <div className="relative z-10 max-w-2xl mx-auto">
-                            <InfoForm
-                                formTitle="Dejanos tus datos"
-                                submitLabel="Enviar Datos"
-                                contactType="venta"
-                            />
-                        </div>
-                    </motion.div>
                 </div>
             </section>
-        </main>
-    )
+
+            <ClosingBand
+                title="¿Buscas comprar en lugar de vender?"
+                body="Explora casas, departamentos y terrenos disponibles en Durango y Mazatlán."
+                cta={{ to: "/propiedades", label: "Ver propiedades" }}
+            />
+        </SitePage>
+    );
 }

@@ -8,7 +8,6 @@ import (
 	"log"
 	"net/http"
 	"strconv"
-	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -244,8 +243,6 @@ func listFilteredProperties(w http.ResponseWriter, r *http.Request, filter *db.P
 		log.Printf("Error finding pagination data: %v\n", err)
 		return
 	}
-
-	time.Sleep(time.Second * 1)
 
 	respondWithJSON(w, http.StatusOK, map[string]any{
 		"properties": props,

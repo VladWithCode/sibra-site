@@ -1,6 +1,7 @@
 import { mutationOptions, queryOptions, type QueryFunctionContext } from "@tanstack/react-query";
 import { queryClient } from "./queryClient";
 import type { TAppealItemDeleteResult, TAppealItemDetailResult, TAppealItemsResult, TProjectAmenity, TProjectAppealItem, TProjectAssociate, TProjectAssociateDetailResult, TProjectAssociateFilter, TProjectAssociatesByDataResult, TProjectCheckAccessData, TProjectCheckAccessResult, TProjectDeleteResult, TProjectDetailResult, TProjectDocsResult, TProjectInput, TProjectListingResult, TProjectMutationResult } from "./type";
+import { HttpError } from "./httpError";
 
 export const ProjectQueryKeys = {
     all: () => ["projects"] as const,
@@ -134,10 +135,10 @@ export async function getProject({ queryKey }: QueryFunctionContext<QKProjectsBy
 export async function getProjectBySlug({ queryKey }: QueryFunctionContext<QKProjectsBySlug>): Promise<TProjectDetailResult> {
     const { slug } = queryKey[3];
     const response = await fetch(`/api/proyectos/${slug}`);
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
 
     if (response.status < 200 || response.status >= 300) {
-        throw new Error(data.message || "Error al obtener la propiedad");
+        throw new HttpError(data.message || "Error al obtener el proyecto", response.status);
     }
 
     return data;

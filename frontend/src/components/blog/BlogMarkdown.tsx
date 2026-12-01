@@ -1,7 +1,7 @@
 import ReactMarkdown from "react-markdown";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
-import { useMemo, useRef } from "react";
+import { Fragment, useMemo, useRef } from "react";
 import { BlogCta } from "./BlogCta";
 
 // ── Shortcode token ────────────────────────────────────────────────────────────
@@ -18,12 +18,7 @@ const sanitizeSchema = {
     attributes: {
         ...defaultSchema.attributes,
         "*": [...(defaultSchema.attributes?.["*"] ?? []), "id", "className"],
-        a: [
-            ...(defaultSchema.attributes?.a ?? []),
-            "target",
-            "rel",
-            "href",
-        ],
+        a: [...(defaultSchema.attributes?.a ?? []), "target", "rel", "href"],
         img: [
             ...(defaultSchema.attributes?.img ?? []),
             "src",
@@ -33,7 +28,7 @@ const sanitizeSchema = {
             "loading",
         ],
         code: [...(defaultSchema.attributes?.code ?? []), "className"],
-        pre:  [...(defaultSchema.attributes?.pre  ?? []), "className"],
+        pre: [...(defaultSchema.attributes?.pre ?? []), "className"],
     },
 };
 
@@ -104,83 +99,31 @@ function buildHeadingIds(markdown: string): string[] {
 // ── Custom component map ───────────────────────────────────────────────────────
 // Attach stable `id` attributes to h2/h3 so ToC anchor links work.
 // headingIds is the pre-computed list; cursorRef advances across all segments.
-function makeComponents(
-    headingIds: string[],
-    cursorRef: React.MutableRefObject<number>,
-) {
+function makeComponents(headingIds: string[], cursorRef: React.MutableRefObject<number>) {
     const getNextId = () => {
         const id = headingIds[cursorRef.current] ?? "heading";
         cursorRef.current += 1;
         return id;
     };
 
+    // Typography comes from `.prose-site` (site.css); only behaviour lives here.
     const makeHeading =
         (Tag: "h2" | "h3") =>
-        ({ children, ...props }: React.ComponentPropsWithoutRef<"h2" | "h3">) => {
-            const id = getNextId();
-
-            const cls =
-                Tag === "h2"
-                    ? "text-2xl font-bold text-on-surface tracking-tight mt-10 mb-4 scroll-mt-24"
-                    : "text-xl font-semibold text-on-surface tracking-tight mt-8 mb-3 scroll-mt-24";
-
-            return (
-                <Tag id={id} className={cls} {...props}>
-                    {children}
-                </Tag>
-            );
-        };
+        ({ children, ...props }: React.ComponentPropsWithoutRef<"h2" | "h3">) => (
+            <Tag id={getNextId()} {...props}>
+                {children}
+            </Tag>
+        );
 
     return {
-        h1: ({ children, ...props }: React.ComponentPropsWithoutRef<"h1">) => (
-            <h1 className="text-3xl font-bold text-on-surface tracking-tight mt-10 mb-5 scroll-mt-24" {...props}>
-                {children}
-            </h1>
-        ),
         h2: makeHeading("h2"),
         h3: makeHeading("h3"),
-        h4: ({ children, ...props }: React.ComponentPropsWithoutRef<"h4">) => (
-            <h4 className="text-lg font-semibold text-on-surface mt-6 mb-2 scroll-mt-24" {...props}>
-                {children}
-            </h4>
-        ),
-        p: ({ children, ...props }: React.ComponentPropsWithoutRef<"p">) => (
-            <p className="text-base text-on-surface leading-relaxed mb-4" {...props}>
-                {children}
-            </p>
-        ),
-        ul: ({ children, ...props }: React.ComponentPropsWithoutRef<"ul">) => (
-            <ul className="list-disc pl-6 mb-4 space-y-1.5 text-on-surface" {...props}>
-                {children}
-            </ul>
-        ),
-        ol: ({ children, ...props }: React.ComponentPropsWithoutRef<"ol">) => (
-            <ol className="list-decimal pl-6 mb-4 space-y-1.5 text-on-surface" {...props}>
-                {children}
-            </ol>
-        ),
-        li: ({ children, ...props }: React.ComponentPropsWithoutRef<"li">) => (
-            <li className="leading-relaxed" {...props}>
-                {children}
-            </li>
-        ),
-        blockquote: ({ children, ...props }: React.ComponentPropsWithoutRef<"blockquote">) => (
-            <blockquote
-                className="border-l-4 border-sbr-blue-light pl-4 py-1 my-5 text-on-surface-variant italic bg-surface-container/50 rounded-r-md"
-                {...props}
-            >
-                {children}
-            </blockquote>
-        ),
         a: ({ href, children, ...props }: React.ComponentPropsWithoutRef<"a">) => {
             const isExternal = href?.startsWith("http") || href?.startsWith("//");
             return (
                 <a
                     href={href}
-                    className="text-sbr-blue underline underline-offset-2 hover:text-sbr-blue/70 transition-colors"
-                    {...(isExternal
-                        ? { target: "_blank", rel: "noopener noreferrer" }
-                        : {})}
+                    {...(isExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                     {...props}
                 >
                     {children}
@@ -188,74 +131,23 @@ function makeComponents(
             );
         },
         img: ({ src, alt, ...props }: React.ComponentPropsWithoutRef<"img">) => (
-            <span className="block my-6">
+            <span className="my-8 block">
                 <img
                     src={src}
                     alt={alt ?? ""}
                     loading="lazy"
-                    className="rounded-xl max-w-full h-auto mx-auto shadow-sm border border-outline-variant/10"
+                    className="h-auto max-w-full"
                     {...props}
                 />
                 {alt && (
-                    <span className="block text-center text-xs text-outline mt-2 italic">
-                        {alt}
-                    </span>
+                    <span className="mt-2 block text-center text-sm text-ink-3">{alt}</span>
                 )}
             </span>
         ),
-        code: ({ children, className, ...props }: React.ComponentPropsWithoutRef<"code">) => {
-            const isBlock = className?.includes("language-");
-            if (isBlock) {
-                return (
-                    <code
-                        className={`block bg-surface-container rounded-lg px-4 py-3 text-sm font-mono text-on-surface overflow-x-auto leading-relaxed ${className ?? ""}`}
-                        {...props}
-                    >
-                        {children}
-                    </code>
-                );
-            }
-            return (
-                <code
-                    className="bg-surface-container px-1.5 py-0.5 rounded text-sm font-mono text-sbr-blue"
-                    {...props}
-                >
-                    {children}
-                </code>
-            );
-        },
-        pre: ({ children, ...props }: React.ComponentPropsWithoutRef<"pre">) => (
-            <pre
-                className="bg-surface-container rounded-xl my-5 overflow-x-auto border border-outline-variant/20"
-                {...props}
-            >
-                {children}
-            </pre>
-        ),
         table: ({ children, ...props }: React.ComponentPropsWithoutRef<"table">) => (
-            <div className="overflow-x-auto my-6 rounded-xl border border-outline-variant/20">
-                <table className="w-full text-sm text-left" {...props}>
-                    {children}
-                </table>
+            <div className="overflow-x-auto rounded-xl ring-1 ring-line">
+                <table {...props}>{children}</table>
             </div>
-        ),
-        thead: ({ children, ...props }: React.ComponentPropsWithoutRef<"thead">) => (
-            <thead className="bg-surface-container text-on-surface font-semibold" {...props}>
-                {children}
-            </thead>
-        ),
-        th: ({ children, ...props }: React.ComponentPropsWithoutRef<"th">) => (
-            <th className="px-4 py-3 border-b border-outline-variant/20" {...props}>
-                {children}
-            </th>
-        ),
-        td: ({ children, ...props }: React.ComponentPropsWithoutRef<"td">) => (
-            <td className="px-4 py-3 border-b border-outline-variant/10 text-on-surface-variant" {...props}>
-                {children}
-            </td>
-        ),
-        hr: (props: React.ComponentPropsWithoutRef<"hr">) => (
-            <hr className="my-8 border-outline-variant/20" {...props} />
         ),
     };
 }
@@ -272,15 +164,12 @@ export function BlogMarkdown({ content }: BlogMarkdownProps) {
     const cursorRef = useRef(0);
     // Reset at the start of every render so StrictMode double-renders stay in sync
     cursorRef.current = 0;
-    const components = useMemo(
-        () => makeComponents(headingIds, cursorRef),
-        [headingIds],
-    );
+    const components = useMemo(() => makeComponents(headingIds, cursorRef), [headingIds]);
 
     return (
-        <div className="blog-prose max-w-none">
+        <div className="prose-site">
             {parts.map((part, i) => (
-                <span key={i}>
+                <Fragment key={i}>
                     {part && (
                         <ReactMarkdown
                             remarkPlugins={[remarkGfm]}
@@ -292,7 +181,7 @@ export function BlogMarkdown({ content }: BlogMarkdownProps) {
                     )}
                     {/* Render CTA after every segment except the last */}
                     {i < parts.length - 1 && <BlogCta />}
-                </span>
+                </Fragment>
             ))}
         </div>
     );

@@ -8,6 +8,7 @@ import type {
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { objectToQueryString } from "./util";
 import { queryClient } from "./queryClient";
+import { HttpError } from "./httpError";
 
 export type TPropertyQueryFilters = TPropertyFilters;
 
@@ -208,7 +209,7 @@ export async function getPropertyBySlug({
 }: QueryFunctionContext<QKPropertyBySlug>): Promise<TPropertyDetailResult> {
     const { slug, contract } = queryKey[3];
     const response = await fetch(`/api/propiedades/${contract}/${slug}`);
-    if (!response.ok) throw new Error("Error al obtener la propiedad");
+    if (!response.ok) throw new HttpError("Error al obtener la propiedad", response.status);
 
     const data = await response.json();
     return data;

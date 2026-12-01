@@ -20,6 +20,7 @@ export const PropertyListingSearchSchema = z.object({
     page: positiveIntParam(),
     perPage: positiveIntParam(),
     view: z.catch(z.optional(z.enum(["list", "map"])), "list"),
+    orden: optionalParam(z.enum(["recientes", "precio-asc", "precio-desc", "superficie"])),
 });
 
 export type TListingSearch = z.infer<typeof PropertyListingSearchSchema>;
@@ -42,5 +43,17 @@ export function propertyListingSearchToFilters(
         propType: search.propType,
         page: search.page,
         perPage: search.perPage,
+        ...LISTING_SORTS[search.orden ?? "recientes"],
     };
 }
+
+/** `orden` search param → API sort. */
+export const LISTING_SORTS: Record<
+    NonNullable<TListingSearch["orden"]>,
+    Pick<TPropertyFilters, "orderBy" | "orderDirection">
+> = {
+    recientes: { orderBy: "listing_date", orderDirection: "DESC" },
+    "precio-asc": { orderBy: "price", orderDirection: "ASC" },
+    "precio-desc": { orderBy: "price", orderDirection: "DESC" },
+    superficie: { orderBy: "square_mt", orderDirection: "DESC" },
+};

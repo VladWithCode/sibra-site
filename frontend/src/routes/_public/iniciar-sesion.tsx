@@ -1,24 +1,26 @@
-import { Button } from "@/components/ui/button";
-import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { useState, type FormEvent } from "react";
+import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import { useMutation } from "@tanstack/react-query";
+import { Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { getLoginOpts, getProfileOpts } from "@/queries/auth";
 import type { TUserProfileResult } from "@/queries/type";
-import { useUIStore } from "@/stores/uiStore";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation } from "@tanstack/react-query";
-import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
-import { useEffect } from "react";
-import { useForm } from "react-hook-form";
-import * as z from "zod/mini";
+import { SitePage } from "@/components/site/SitePage";
+import { ERROR_TEXT, TextField } from "@/components/site/Field";
 
 export const Route = createFileRoute("/_public/iniciar-sesion")({
-    component: RouteComponent,
+    component: LoginPage,
+    head: () => ({
+        meta: [
+            { title: "Iniciar sesión | Sibra Inmobiliaria" },
+            { name: "robots", content: "noindex" },
+        ],
+    }),
     beforeLoad: async ({ context }) => {
         let data: TUserProfileResult | null = null;
         try {
             data = await context.queryClient.fetchQuery(getProfileOpts);
-        } catch (e) {
-            console.error(e);
+        } catch {
+            // Not signed in.
         }
         if (data !== null) {
             throw redirect({ to: "/panel" });
@@ -26,86 +28,89 @@ export const Route = createFileRoute("/_public/iniciar-sesion")({
     },
 });
 
-const loginSchema = z.object({
-    username: z.string().check(z.minLength(2, "El nombre de usuario debe tener al menos 2 caracteres")),
-    password: z.string().check(z.minLength(4, "La contraseña debe tener al menos 4 caracteres")),
-});
-
-type loginSchemaType = z.infer<typeof loginSchema>;
-
-function RouteComponent() {
+function LoginPage() {
     const router = useRouter();
-    const { setHeaderFloating, setHeaderComplementProps } = useUIStore();
-    const form = useForm<loginSchemaType>({
-        resolver: zodResolver(loginSchema),
-        defaultValues: {
-            username: "",
-            password: "",
-        },
-    });
-    const signInMut = useMutation(getLoginOpts)
-    const onSubmit = async (data: loginSchemaType) => {
-        const result = await signInMut.mutateAsync(data);
+    const [username, setUsername] = useState("");
+    const [password, setPassword] = useState("");
+    const [show, setShow] = useState(false);
+    const [touched, setTouched] = useState(false);
+    const signIn = useMutation(getLoginOpts);
+    const userOk = username.trim().length >= 2;
+    const passOk = password.length >= 4;
 
-        if (result.success) {
-            router.history.push("/panel");
-        }
-    }
-
-    useEffect(() => {
-        setHeaderFloating(false);
-        setHeaderComplementProps({ complementType: "none" });
-    }, []);
+    const submit = async (e: FormEvent) => {
+        e.preventDefault();
+        setTouched(true);
+        if (!userOk || !passOk) return;
+        signIn.mutate(
+            { username: username.trim(), password },
+            { onSuccess: (r) => r.success && router.history.push("/panel") },
+        );
+    };
 
     return (
-        <div className="relative z-0 flex flex-col items-center justify-center bg-secondary px-3 py-32">
-            <div className="w-full max-w-lg bg-white p-6 space-y-6 rounded-lg shadow">
-                <div className="space-y-1">
-                    <h1 className="text-4xl">Iniciar sesión</h1>
-                    <p className="text-current/60">Accede a tu cuenta para continuar</p>
-                </div>
-                <Form {...form}>
-                    <form className="space-y-3" onSubmit={form.handleSubmit(onSubmit)}>
-                        <FormField
-                            control={form.control}
-                            name="username"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Usuario</FormLabel>
-                                    <FormControl>
-                                        <Input
-                                            type="text"
-                                            className="bg-gray-50"
-                                            placeholder="Usuario"
-                                            {...field}
-                                        />
-                                    </FormControl>
-                                </FormItem>
-                            )}
+        <SitePage hero={false}>
+            <div className="grid min-h-[70vh] place-items-center px-5 py-16">
+                <div className="w-full max-w-md rounded-[1.5rem] bg-white p-6 shadow-[var(--shadow-lift)] ring-1 ring-line/70 sm:p-8">
+                    <span className="grid size-12 place-items-center rounded-2xl bg-sbr-blue-50 text-sbr-blue">
+                        <LockKeyhole className="size-6" />
+                    </span>
+                    <h1 className="mt-5 text-3xl font-extrabold">Iniciar sesión</h1>
+                    <p className="mt-1.5 text-ink-2">
+                        Accede al panel de Sibra para continuar.
+                    </p>
+                    <form onSubmit={submit} noValidate className="mt-8 space-y-4">
+                        <TextField
+                            label="Usuario"
+                            value={username}
+                            onChange={(e) => setUsername(e.target.value)}
+                            autoComplete="username"
+                            autoCapitalize="none"
+                            spellCheck={false}
+                            error={touched && !userOk && "Escribe tu nombre de usuario."}
                         />
-                        <FormField
-                            control={form.control}
-                            name="password"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Contraseña</FormLabel>
-                                    <FormControl>
-                                        <Input
-                                            type="password"
-                                            className="bg-gray-50"
-                                            placeholder="Contraseña"
-                                            {...field}
-                                        />
-                                    </FormControl>
-                                </FormItem>
-                            )}
-                        />
-                        <Button className="w-full text-base mt-6" type="submit" size="lg">
-                            Iniciar sesión
-                        </Button>
+                        <div className="relative">
+                            <TextField
+                                label="Contraseña"
+                                type={show ? "text" : "password"}
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                autoComplete="current-password"
+                                className="[&_input]:pr-12"
+                                error={touched && !passOk && "Escribe tu contraseña."}
+                            />
+                            <button
+                                type="button"
+                                onClick={() => setShow((v) => !v)}
+                                aria-label={show ? "Ocultar contraseña" : "Mostrar contraseña"}
+                                aria-pressed={show}
+                                className="pressable absolute right-1 top-[1.85rem] grid size-11 place-items-center rounded-full text-ink-3 hover:text-ink"
+                            >
+                                {show ? (
+                                    <EyeOff className="size-5" />
+                                ) : (
+                                    <Eye className="size-5" />
+                                )}
+                            </button>
+                        </div>
+                        <button
+                            type="submit"
+                            disabled={signIn.isPending}
+                            className="btn btn-primary mt-2 w-full disabled:opacity-60"
+                        >
+                            {signIn.isPending ? "Entrando…" : "Iniciar sesión"}
+                        </button>
+                        {(signIn.isError || (signIn.isSuccess && !signIn.data.success)) && (
+                            <p
+                                role="alert"
+                                className={`text-center text-sm font-medium ${ERROR_TEXT}`}
+                            >
+                                {signIn.error?.message || "Usuario o contraseña incorrectos."}
+                            </p>
+                        )}
                     </form>
-                </Form>
+                </div>
             </div>
-        </div>
+        </SitePage>
     );
 }

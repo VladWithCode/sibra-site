@@ -17,6 +17,7 @@ import type {
     TBlogTagDeleteResult,
     TBlogImageUploadResult,
 } from "./type";
+import { HttpError } from "./httpError";
 
 // ── Query keys ────────────────────────────────────────────────────────────────
 
@@ -253,8 +254,8 @@ export async function getPublicBlogPostBySlug(
 ): Promise<TBlogPostDetailResult> {
     const { slug } = ctx.queryKey[3];
     const res = await fetch(`/api/blog/posts/${slug}`);
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Error al obtener el post");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new HttpError(data.error || "Error al obtener el post", res.status);
     return data;
 }
 

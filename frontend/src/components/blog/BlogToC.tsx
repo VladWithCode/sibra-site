@@ -1,79 +1,99 @@
-import { cn } from "@/lib/utils";
-import { List } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { ChevronDown, List } from "lucide-react";
 import type { TocEntry } from "./BlogMarkdown";
 
 interface Props {
     entries: TocEntry[];
-    className?: string;
+    /** `collapsible` folds the list behind a toggle (mobile, above the article). */
+    collapsible?: boolean;
 }
 
 // Minimum headings required to show the ToC
 const MIN_ENTRIES = 2;
 
-export function BlogToC({ entries, className }: Props) {
-    const [open, setOpen] = useState(false);
+/** Article contents. Highlights the heading currently being read. */
+export function BlogToC({ entries, collapsible = false }: Props) {
+    const [open, setOpen] = useState(!collapsible);
+    const [active, setActive] = useState<string | null>(null);
+
+    useEffect(() => {
+        const els = entries
+            .map((e) => document.getElementById(e.id))
+            .filter((e): e is HTMLElement => !!e);
+        const io = new IntersectionObserver(
+            (items) => {
+                for (const it of items) if (it.isIntersecting) setActive(it.target.id);
+            },
+            { rootMargin: "-20% 0px -70% 0px" },
+        );
+        els.forEach((el) => io.observe(el));
+        return () => io.disconnect();
+    }, [entries]);
 
     if (entries.length < MIN_ENTRIES) return null;
 
-    const scrollTo = (id: string) => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-    };
+    const list = (
+        <ul className="space-y-0.5 py-2">
+            {entries.map((entry) => {
+                const on = entry.id === active;
+                return (
+                    <li key={entry.id}>
+                        <a
+                            href={`#${entry.id}`}
+                            aria-current={on ? "location" : undefined}
+                            className={`relative block rounded-lg py-1.5 pr-3 text-sm leading-snug transition-colors ${
+                                entry.level === 2 ? "pl-4 font-medium" : "pl-7 text-[13px]"
+                            } ${on ? "bg-sbr-blue-50 text-sbr-blue" : "text-ink-2 hover:bg-ink/[0.04] hover:text-ink"}`}
+                        >
+                            {on && (
+                                <span className="absolute inset-y-1.5 left-1.5 w-0.5 rounded-full bg-sbr-blue" />
+                            )}
+                            {entry.text}
+                        </a>
+                    </li>
+                );
+            })}
+        </ul>
+    );
 
     return (
         <nav
-            aria-label="Tabla de contenidos"
-            className={cn(
-                "rounded-xl border border-outline-variant/20 bg-surface-container-lowest overflow-hidden",
-                className,
-            )}
+            aria-label="Contenido del artículo"
+            className="rounded-xl bg-white p-2 ring-1 ring-line/70"
         >
-            {/* Header / toggle on mobile */}
-            <button
-                type="button"
-                onClick={() => setOpen((v) => !v)}
-                className="w-full flex items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-on-surface hover:bg-surface-container/50 transition-colors md:cursor-default"
-            >
-                <span className="flex items-center gap-2">
-                    <List className="size-4 text-sbr-blue shrink-0" />
-                    Contenido
-                </span>
-                {/* Chevron — only visible on mobile */}
-                <svg
-                    className={`size-4 text-outline transition-transform md:hidden ${open ? "rotate-180" : ""}`}
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                    aria-hidden="true"
+            {collapsible ? (
+                <button
+                    type="button"
+                    onClick={() => setOpen((v) => !v)}
+                    aria-expanded={open}
+                    className="pressable flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold"
                 >
-                    <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
-                </svg>
-            </button>
-
-            {/* Entry list — always visible on md+, toggled on mobile */}
-            <ul
-                className={`border-t border-outline-variant/10 py-2 md:block ${open ? "block" : "hidden"}`}
-            >
-                {entries.map((entry) => (
-                    <li key={entry.id}>
-                        <button
-                            type="button"
-                            onClick={() => scrollTo(entry.id)}
-                            className={cn(
-                                "w-full text-left px-4 py-1.5 text-sm leading-snug transition-colors hover:text-sbr-blue hover:bg-surface-container/50",
-                                entry.level === 2
-                                    ? "text-on-surface font-medium"
-                                    : "text-on-surface-variant pl-7 text-[13px]",
-                            )}
-                        >
-                            {entry.text}
-                        </button>
-                    </li>
-                ))}
-            </ul>
+                    <span className="flex items-center gap-2">
+                        <List className="size-4 text-sbr-blue" /> Contenido
+                    </span>
+                    <ChevronDown
+                        className={`size-4 text-ink-3 transition-transform ${open ? "rotate-180" : ""}`}
+                    />
+                </button>
+            ) : (
+                <p className="flex items-center gap-2 px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">
+                    <List className="size-4 text-sbr-blue" /> Contenido
+                </p>
+            )}
+            <AnimatePresence initial={false}>
+                {open && (
+                    <motion.div
+                        initial={collapsible ? { height: 0, opacity: 0 } : false}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ type: "spring", bounce: 0, duration: 0.35 }}
+                        className="overflow-hidden"
+                    >
+                        {list}
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </nav>
     );
 }

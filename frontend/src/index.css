@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./site.css";
 
 /* latin-ext */
 @font-face {
@@ -263,11 +264,16 @@
     }
 }
 
-@theme inline {
+/* Not inline: utilities read var(--radius-*), so the redesign's `.site`
+   scope (site.css) can override the radii without touching the panel. */
+@theme {
     --radius-sm: calc(var(--radius) - 4px);
     --radius-md: calc(var(--radius) - 2px);
     --radius-lg: var(--radius);
     --radius-xl: calc(var(--radius) + 4px);
+}
+
+@theme inline {
     --color-background: var(--background);
     --color-foreground: var(--foreground);
     --color-card: var(--card);

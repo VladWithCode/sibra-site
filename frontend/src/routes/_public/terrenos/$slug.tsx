@@ -1,18 +1,28 @@
 import { trackPixel } from "@/lib/metaPixel";
-import { SellingPageTemplate } from "@/components/selling-pages/SellingPageTemplate";
-import { mergeSellingPage } from "@/components/selling-pages/normalize";
-import { getSellingPageBySlugOpts } from "@/queries/sellingPages";
+import { TerrenoLanding } from "@/components/terreno/TerrenoLanding";
+import { SiteNotFound } from "@/components/site/NotFound";
+import { toTerrenoPage, uploadSrc } from "@/lib/terrenos";
+import { getSellingPageBySlugOpts, HttpError } from "@/queries/sellingPages";
 import { useUIStore } from "@/stores/uiStore";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { isReady, stillSrc, stillSrcSet } from "@/lib/media";
 import { useEffect, useLayoutEffect, useMemo } from "react";
 
 export const Route = createFileRoute("/_public/terrenos/$slug")({
     component: RouteComponent,
     errorComponent: SellingPageError,
+    notFoundComponent: SiteNotFound,
     loader: async ({ context, params }) => {
-        return await context.queryClient.ensureQueryData(getSellingPageBySlugOpts(params.slug));
+        try {
+            return await context.queryClient.ensureQueryData(
+                getSellingPageBySlugOpts(params.slug),
+            );
+        } catch (err) {
+            // Unknown or unpublished slug: 404 page.
+            if (err instanceof HttpError && err.status === 404) throw notFound();
+            throw err;
+        }
     },
     head: ({ loaderData }) => {
         const page = loaderData?.page;
@@ -30,7 +40,7 @@ export const Route = createFileRoute("/_public/terrenos/$slug")({
             links.push({
                 rel: "preload",
                 as: page.heroMediaType === "video" ? "video" : "image",
-                href: `/static/uploads/${page.heroMedia}`,
+                href: uploadSrc(page.heroMedia),
             });
         }
         return {
@@ -60,19 +70,18 @@ function RouteComponent() {
         trackPixel("ViewContent", { content_category: "terreno", content_name: slug });
     }, [slug]);
 
-    const merged = useMemo(() => mergeSellingPage(data.page), [data.page]);
+    const page = useMemo(() => toTerrenoPage(data.page), [data.page]);
 
-    return <SellingPageTemplate data={merged} />;
+    return <TerrenoLanding page={page} />;
 }
 
 function SellingPageError() {
     return (
-        <main className="min-h-[60vh] flex flex-col items-center justify-center gap-4 px-6 text-center">
-            <h1 className="text-3xl font-semibold">Página no encontrada</h1>
-            <p className="text-muted-foreground">
-                El terreno que buscas no existe o no está disponible.
-            </p>
-            <Link to="/" className="underline underline-offset-4">
+        <main className="site flex min-h-[60vh] flex-col items-center justify-center gap-4 px-6 pt-28 text-center">
+            <p className="eyebrow">Error</p>
+            <h1 className="text-3xl font-bold">No pudimos cargar esta página</h1>
+            <p className="text-ink-2">Revisa tu conexión e inténtalo de nuevo.</p>
+            <Link to="/" className="btn btn-primary mt-4">
                 Volver al inicio
             </Link>
         </main>
