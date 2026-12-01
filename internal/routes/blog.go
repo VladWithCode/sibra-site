@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/vladwithcode/sibra-site/internal/auth"
 	"github.com/vladwithcode/sibra-site/internal/blogfs"
@@ -113,7 +114,10 @@ func blogParsePagination(r *http.Request) (limit, page int) {
 }
 
 func isBlogNotFound(err error) bool {
-	return errors.Is(err, db.ErrBlogPostNotFound) || errors.Is(err, db.ErrBlogTagNotFound)
+	// Single-row lookups (e.g. by slug) surface pgx.ErrNoRows unwrapped.
+	return errors.Is(err, db.ErrBlogPostNotFound) ||
+		errors.Is(err, db.ErrBlogTagNotFound) ||
+		errors.Is(err, pgx.ErrNoRows)
 }
 
 func uniqueBlogSlug(ctx context.Context, base string) (string, error) {

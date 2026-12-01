@@ -253,7 +253,8 @@ func GetProject(w http.ResponseWriter, r *http.Request) {
 
 	project, err := db.FindProject(ctx, projectID)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		// pgx wraps sql.ErrNoRows, so a plain == comparison never matched.
+		if errors.Is(err, sql.ErrNoRows) {
 			respondWithError(w, http.StatusNotFound, ErrorParams{
 				ErrorMessage: "No se encontró el proyecto",
 			})

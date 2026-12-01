@@ -442,10 +442,9 @@ func getTemplateDataFromRequest(req db.Request) (*wsp.TemplateData, error) {
 	case db.RequestTypeInfo:
 		if req.Property != "" {
 			tplData = wsp.BuildPropertyInfoRequest(req.Name, req.Phone, req.Property, req.CreatedAt.Format("2006-01-02"))
-		} else if req.Project != "" {
-			tplData = wsp.BuildInfoRequest(req.Name, req.Phone, req.CreatedAt.Format("2006-01-02"))
 		} else {
-			return nil, errors.New("No se proporciono información de la propiedad/proyecto del que desea información")
+			// General contact (contact page) or a project: the generic notice.
+			tplData = wsp.BuildInfoRequest(req.Name, req.Phone, req.CreatedAt.Format("2006-01-02"))
 		}
 	case db.RequestTypeQuote:
 		if req.Property != "" {
@@ -454,6 +453,12 @@ func getTemplateDataFromRequest(req db.Request) (*wsp.TemplateData, error) {
 			tplData = wsp.BuildProjectQuoteRequest(req.Name, req.Phone, req.Project, req.CreatedAt.Format("2006-01-02"))
 		} else {
 			return nil, errors.New("No se proporciono información de la propiedad/proyecto a visitar")
+		}
+	case db.RequestTypeProj:
+		if req.Project != "" {
+			tplData = wsp.BuildProjectQuoteRequest(req.Name, req.Phone, req.Project, req.CreatedAt.Format("2006-01-02"))
+		} else {
+			tplData = wsp.BuildInfoRequest(req.Name, req.Phone, req.CreatedAt.Format("2006-01-02"))
 		}
 	case db.RequestTypeSell:
 		tplData = wsp.BuildSellPropRequest(req.Name, req.Phone, req.CreatedAt.Format("2006-01-02"))
