@@ -1,14 +1,4 @@
-import {
-    useCallback,
-    useEffect,
-    useMemo,
-    useRef,
-    useState,
-    type FormEvent,
-    type MouseEvent,
-    type ReactNode,
-} from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
     AnimatePresence,
     MotionConfig,
@@ -21,7 +11,6 @@ import {
 import {
     ArrowRight,
     Check,
-    CheckCircle2,
     Clock,
     Map as MapIcon,
     MapPin,
@@ -29,10 +18,6 @@ import {
     MessageCircle,
     Navigation,
     Phone,
-    Send,
-    X,
-    ZoomIn,
-    ZoomOut,
 } from "lucide-react";
 import { DynamicIcon, iconNames, type IconName } from "lucide-react/dynamic";
 import { stillSrc, videoSrc, type TMediaAsset } from "@/lib/media";
@@ -47,8 +32,10 @@ import {
 import { createConqsQuote } from "@/queries/quotes";
 import { HAS_MAPS_API } from "@/maps";
 import { FadeImage, Reveal, Segmented, SmartImage } from "@/components/site/ui";
+import { LeadForm } from "@/components/site/LeadForm";
 import { SingleMap } from "@/components/site/SiteMap";
-import { useScrollContainer, useScrollLock } from "@/components/site/scroll";
+import { useScrollContainer } from "@/components/site/scroll";
+import { PlanViewer } from "@/components/site/PlanViewer";
 
 /* ------------------------------------------------------------------
    Derived offer facts — everything here comes from the editor's free
@@ -310,7 +297,7 @@ function Hero({
                                     {price ? formatPrice(price) : p.offerPrice}
                                     {price > 0 && (
                                         <span className="ml-1.5 text-base font-semibold tracking-normal text-white/70">
-                                            MXN
+                                            MXN{p.offerPriceSuffix && ` ${p.offerPriceSuffix}`}
                                         </span>
                                     )}
                                 </p>
@@ -371,6 +358,7 @@ function HeroMedia({ p }: { p: TerrenoPage }) {
         <video
             className="size-full object-cover"
             src={src}
+            poster={p.heroPoster ? uploadSrc(p.heroPoster) : undefined}
             muted
             autoPlay
             loop
@@ -896,6 +884,11 @@ function PriceSection({ p }: { p: TerrenoPage }) {
                                         <span className="font-display text-5xl font-extrabold tracking-[-0.035em] tabular-nums">
                                             {price ? formatPrice(price) : p.offerPrice}
                                         </span>
+                                        {p.offerPriceSuffix && (
+                                            <span className="text-base font-semibold text-ink-3">
+                                                {p.offerPriceSuffix}
+                                            </span>
+                                        )}
                                     </div>
                                 )}
                                 {p.offerDimensions && (
@@ -1279,7 +1272,7 @@ function ContactSection({ p, preview }: { p: TerrenoPage; preview: boolean }) {
                     </div>
                 </Reveal>
                 <Reveal delay={0.08}>
-                    <LeadForm p={p} preview={preview} />
+                    <TerrenoLeadForm p={p} preview={preview} />
                 </Reveal>
             </div>
         </section>
@@ -1297,191 +1290,30 @@ function InfoRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
     );
 }
 
-const ERROR = "text-[#c62828]";
-
-function LeadForm({ p, preview }: { p: TerrenoPage; preview: boolean }) {
-    const [name, setName] = useState("");
-    const [phone, setPhone] = useState("");
-    const [consent, setConsent] = useState(false);
-    const [touched, setTouched] = useState(false);
-    const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
-    const [error, setError] = useState("");
-    const digits = phone.replace(/\D/g, "");
-    const phoneOk = digits.length === 10;
-    const nameOk = name.trim().length > 0;
-
-    const submit = async (e: FormEvent) => {
-        e.preventDefault();
-        setTouched(true);
-        if (!nameOk || !phoneOk || !consent || preview) return;
-        setState("sending");
-        try {
-            await createConqsQuote({
-                quoteData: {
-                    name: name.trim(),
-                    phone: digits,
-                    consent,
-                    pageSlug: p.slug,
-                    pageName: p.name,
-                } as Parameters<typeof createConqsQuote>[0]["quoteData"],
-            });
-            setState("done");
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "");
-            setState("error");
-        }
-    };
-
-    // Only when the endpoint fails: hand the same lead over through WhatsApp.
-    const fallback = waHref(
-        p,
-        `Hola, soy ${name.trim() || "un cliente"}. Me interesa un lote en ${p.name}${p.offerPrice ? ` (${p.offerPrice})` : ""}. ¿Me agendan una visita? Mi teléfono: ${digits}.`,
-    );
-
+function TerrenoLeadForm({ p, preview }: { p: TerrenoPage; preview: boolean }) {
     return (
-        <div className="rounded-[1.5rem] bg-white p-6 text-ink shadow-[var(--shadow-lift)] sm:p-8">
-            <AnimatePresence mode="wait" initial={false}>
-                {state === "done" ? (
-                    <motion.div
-                        key="done"
-                        role="status"
-                        initial={{ opacity: 0, scale: 0.96 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="grid justify-items-center py-10 text-center"
-                    >
-                        <motion.span
-                            initial={{ scale: 0.4 }}
-                            animate={{ scale: 1 }}
-                            transition={{ type: "spring", bounce: 0.45, duration: 0.5 }}
-                        >
-                            <CheckCircle2 className="size-14 text-sbr-green-ink" />
-                        </motion.span>
-                        <p className="mt-4 text-xl font-bold">¡Cita solicitada!</p>
-                        <p className="mt-1 text-sm text-ink-2">
-                            Un asesor Sibra te llamará al{" "}
-                            {digits.replace(/(\d{3})(\d{3})(\d{4})/, "$1 $2 $3")}.
-                        </p>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setName("");
-                                setPhone("");
-                                setConsent(false);
-                                setTouched(false);
-                                setState("idle");
-                            }}
-                            className="mt-5 text-sm font-semibold text-sbr-blue hover:underline"
-                        >
-                            Enviar otra solicitud
-                        </button>
-                    </motion.div>
-                ) : (
-                    <motion.form
-                        key="form"
-                        onSubmit={submit}
-                        noValidate
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="space-y-4"
-                    >
-                        <div>
-                            <h3 className="text-2xl font-extrabold">¡Agenda tu cita!</h3>
-                            <p className="mt-1.5 text-sm text-ink-2">
-                                Al enviar, uno de nuestros asesores te llamará para confirmar tu
-                                visita.
-                            </p>
-                        </div>
-                        <label className="block">
-                            <span className="mb-1.5 block text-sm font-semibold">Nombre</span>
-                            <input
-                                className="field"
-                                value={name}
-                                onChange={(e) => setName(e.target.value)}
-                                autoComplete="name"
-                                placeholder="Tu nombre"
-                                aria-invalid={touched && !nameOk}
-                                aria-describedby={
-                                    touched && !nameOk ? "lead-name-error" : undefined
-                                }
-                            />
-                            {touched && !nameOk && (
-                                <span
-                                    id="lead-name-error"
-                                    className={`mt-1.5 block text-xs font-medium ${ERROR}`}
-                                >
-                                    Escribe tu nombre.
-                                </span>
-                            )}
-                        </label>
-                        <label className="block">
-                            <span className="mb-1.5 block text-sm font-semibold">Teléfono</span>
-                            <input
-                                className="field tabular-nums"
-                                value={phone}
-                                onChange={(e) => setPhone(e.target.value)}
-                                onBlur={() => phone && setTouched(true)}
-                                inputMode="tel"
-                                autoComplete="tel-national"
-                                placeholder="618 123 4567"
-                                aria-invalid={touched && !phoneOk}
-                                aria-describedby="lead-phone-hint"
-                            />
-                            <span
-                                id="lead-phone-hint"
-                                className={`mt-1.5 block text-xs ${touched && !phoneOk ? `font-medium ${ERROR}` : "text-ink-3"}`}
-                            >
-                                {touched && !phoneOk
-                                    ? "Escribe un teléfono de 10 dígitos."
-                                    : "Te contactamos por WhatsApp o llamada."}
-                            </span>
-                        </label>
-                        <label className="flex items-start gap-2.5 py-1 text-sm text-ink-2">
-                            <input
-                                type="checkbox"
-                                checked={consent}
-                                onChange={(e) => setConsent(e.target.checked)}
-                                className="mt-0.5 size-4 accent-sbr-blue"
-                            />
-                            Acepto que se me contacte a través de WhatsApp o llamada telefónica.
-                        </label>
-                        {touched && !consent && (
-                            <p className={`-mt-2 text-xs font-medium ${ERROR}`}>
-                                Necesitamos tu autorización para contactarte.
-                            </p>
-                        )}
-                        <button
-                            type="submit"
-                            disabled={state === "sending"}
-                            className="btn btn-primary w-full disabled:opacity-60"
-                        >
-                            {state === "sending" ? "Enviando…" : "Enviar"}{" "}
-                            <Send className="size-4" />
-                        </button>
-                        {state === "error" && (
-                            <div role="alert" className="space-y-3 text-center">
-                                <p className={`text-sm font-medium ${ERROR}`}>
-                                    {error || "No pudimos enviar tu solicitud."} Intenta de
-                                    nuevo
-                                    {fallback ? " o escríbenos por WhatsApp." : "."}
-                                </p>
-                                {fallback && (
-                                    <a
-                                        href={fallback}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="btn w-full bg-[#25d366] text-white hover:brightness-105"
-                                    >
-                                        <MessageCircle className="size-4" /> Enviar por WhatsApp
-                                    </a>
-                                )}
-                            </div>
-                        )}
-                    </motion.form>
-                )}
-            </AnimatePresence>
-        </div>
+        <LeadForm
+            disabled={preview}
+            successTitle="¡Cita solicitada!"
+            send={(d) =>
+                createConqsQuote({
+                    quoteData: {
+                        name: d.name,
+                        phone: d.phone,
+                        consent: true,
+                        pageSlug: p.slug,
+                        pageName: p.name,
+                    } as Parameters<typeof createConqsQuote>[0]["quoteData"],
+                })
+            }
+            // Only when the endpoint fails: hand the same lead over through WhatsApp.
+            fallback={(d) =>
+                waHref(
+                    p,
+                    `Hola, soy ${d.name || "un cliente"}. Me interesa un lote en ${p.name}${p.offerPrice ? ` (${p.offerPrice})` : ""}. ¿Me agendan una visita? Mi teléfono: ${d.phone}.`,
+                )
+            }
+        />
     );
 }
 
@@ -1509,6 +1341,11 @@ function MobileActionBar({ p, hidden }: { p: TerrenoPage; hidden: boolean }) {
                                     </p>
                                     <p className="font-display truncate text-lg font-extrabold leading-tight tabular-nums">
                                         {price ? formatPrice(price) : p.offerPrice}
+                                        {p.offerPriceSuffix && (
+                                            <span className="ml-1 text-sm font-semibold text-ink-3">
+                                                {p.offerPriceSuffix}
+                                            </span>
+                                        )}
                                     </p>
                                 </>
                             ) : (
@@ -1535,142 +1372,5 @@ function MobileActionBar({ p, hidden }: { p: TerrenoPage; hidden: boolean }) {
                 </motion.div>
             )}
         </AnimatePresence>
-    );
-}
-
-/** Full-screen plan viewer. Tap to zoom into the spot you tapped; tap again to fit. */
-function PlanViewer({
-    src,
-    title,
-    open,
-    onClose,
-}: {
-    src: string;
-    title: string;
-    open: boolean;
-    onClose: () => void;
-}) {
-    const [zoom, setZoom] = useState(false);
-    const boxRef = useRef<HTMLDivElement>(null);
-    const dialogRef = useRef<HTMLDivElement>(null);
-    useScrollLock(open);
-
-    const close = useCallback(() => onClose(), [onClose]);
-
-    // The control that opened the dialog gets focus back on close. Captured
-    // while rendering, before autoFocus moves focus into the dialog.
-    const openerRef = useRef<HTMLElement | null>(null);
-    const wasOpen = useRef(false);
-    if (open && !wasOpen.current)
-        openerRef.current = document.activeElement as HTMLElement | null;
-    wasOpen.current = open;
-
-    useEffect(() => {
-        if (!open) return;
-        setZoom(false);
-        const opener = openerRef.current;
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === "Escape") close();
-            // Keep Tab inside the dialog.
-            if (e.key === "Tab" && dialogRef.current) {
-                const items = dialogRef.current.querySelectorAll<HTMLElement>("button");
-                if (!items.length) return;
-                const first = items[0];
-                const last = items[items.length - 1];
-                if (e.shiftKey && document.activeElement === first) {
-                    e.preventDefault();
-                    last.focus();
-                } else if (!e.shiftKey && document.activeElement === last) {
-                    e.preventDefault();
-                    first.focus();
-                }
-            }
-        };
-        window.addEventListener("keydown", onKey);
-        return () => {
-            window.removeEventListener("keydown", onKey);
-            opener?.focus?.();
-        };
-    }, [open, close]);
-
-    const zoomAt = (rx: number, ry: number) => {
-        const box = boxRef.current;
-        const next = !zoom;
-        setZoom(next);
-        if (next && box)
-            requestAnimationFrame(() => {
-                box.scrollLeft = rx * box.scrollWidth - box.clientWidth / 2;
-                box.scrollTop = ry * box.scrollHeight - box.clientHeight / 2;
-            });
-    };
-
-    const toggleZoom = (e: MouseEvent<HTMLImageElement>) => {
-        const r = e.currentTarget.getBoundingClientRect();
-        zoomAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
-    };
-
-    return createPortal(
-        <AnimatePresence>
-            {open && (
-                <motion.div
-                    ref={dialogRef}
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label={`Plano de disponibilidad — ${title}`}
-                    className="site fixed inset-0 z-[80] flex flex-col bg-[#05101d]/95 text-white backdrop-blur-xl"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.25 }}
-                >
-                    <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
-                        <p className="text-sm font-semibold text-white/80">
-                            Plano de disponibilidad · {title}
-                        </p>
-                        <div className="flex gap-2">
-                            <button
-                                type="button"
-                                onClick={() => zoomAt(0.5, 0.5)}
-                                className="pressable grid size-11 place-items-center rounded-full bg-white/10 hover:bg-white/20"
-                                aria-label={zoom ? "Alejar" : "Acercar"}
-                            >
-                                {zoom ? (
-                                    <ZoomOut className="size-5" />
-                                ) : (
-                                    <ZoomIn className="size-5" />
-                                )}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={close}
-                                autoFocus
-                                className="pressable grid size-11 place-items-center rounded-full bg-white/10 hover:bg-white/20"
-                                aria-label="Cerrar"
-                            >
-                                <X className="size-5" />
-                            </button>
-                        </div>
-                    </div>
-                    <motion.div
-                        ref={boxRef}
-                        className={`min-h-0 flex-1 overflow-auto overscroll-contain px-2 pb-4 sm:px-6 ${zoom ? "" : "grid place-items-center"}`}
-                        initial={{ scale: 0.96 }}
-                        animate={{ scale: 1 }}
-                        exit={{ scale: 0.96 }}
-                        transition={{ type: "spring", bounce: 0, duration: 0.4 }}
-                    >
-                        <img
-                            src={src}
-                            alt={`Plano de lotes de ${title}`}
-                            onClick={toggleZoom}
-                            draggable={false}
-                            className={`select-none rounded-lg bg-white ${zoom ? "max-w-none cursor-zoom-out" : "max-h-[calc(100dvh-6rem)] max-w-full cursor-zoom-in object-contain"}`}
-                            style={zoom ? { width: "max(220%, 1400px)" } : undefined}
-                        />
-                    </motion.div>
-                </motion.div>
-            )}
-        </AnimatePresence>,
-        document.body,
     );
 }

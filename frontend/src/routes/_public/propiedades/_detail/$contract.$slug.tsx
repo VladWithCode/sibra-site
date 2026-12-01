@@ -75,7 +75,11 @@ function galleryItems(p: TProperty): GalleryItem[] {
         const item = p.media?.find((m) => m.id === n.mediaId);
         if (item && n.caption) captions.set(item.asset.id, n.caption);
     }
-    return propertyMedia(p).map((asset) => ({ asset, caption: captions.get(asset.id) }));
+    return propertyMedia(p).map((asset) => ({
+        id: asset.id,
+        asset,
+        caption: captions.get(asset.id),
+    }));
 }
 
 function DetailPage() {

@@ -1,12 +1,33 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, ChevronRight, Grid2x2, Play, X } from "lucide-react";
 import { stillSrc, videoSrc, type TMediaAsset } from "@/lib/media";
-import { SmartImage } from "./ui";
+import { FadeImage, SmartImage } from "./ui";
 import { useScrollLock } from "./scroll";
 
-export type GalleryItem = { asset: TMediaAsset; caption?: string };
+/** An encoded asset (image or video), or a plain image URL (editor uploads). */
+export type GalleryItem = { id: string; asset?: TMediaAsset; src?: string; caption?: string };
+
+const isVideo = (m: GalleryItem) => m.asset?.kind === "video";
+const fullSrc = (m: GalleryItem, width: number) =>
+    m.asset ? stillSrc(m.asset, width) : (m.src ?? "");
+
+function Still({
+    item,
+    sizes,
+    target,
+    ...rest
+}: { item: GalleryItem; sizes: string; target: number } & Omit<
+    ComponentProps<typeof FadeImage>,
+    "src" | "sizes"
+>) {
+    return item.asset ? (
+        <SmartImage asset={item.asset} sizes={sizes} target={target} {...rest} />
+    ) : (
+        <FadeImage src={item.src ?? ""} {...rest} />
+    );
+}
 
 function VideoBadge() {
     return (
@@ -39,7 +60,7 @@ export function Gallery({ items, title }: { items: GalleryItem[]; title: string 
         );
 
     const tiles = items.slice(0, 5);
-    const photos = items.filter((m) => m.asset.kind !== "video").length;
+    const photos = items.filter((m) => !isVideo(m)).length;
     const videos = items.length - photos;
     const countLabel =
         videos > 0
@@ -57,21 +78,21 @@ export function Gallery({ items, title }: { items: GalleryItem[]; title: string 
                 >
                     {items.map((m, i) => (
                         <button
-                            key={m.asset.id}
+                            key={m.id}
                             type="button"
                             onClick={() => setOpen(i)}
                             className="relative aspect-[4/3]"
-                            aria-label={`Ver ${m.asset.kind === "video" ? "video" : "foto"} ${i + 1} de ${items.length}`}
+                            aria-label={`Ver ${isVideo(m) ? "video" : "foto"} ${i + 1} de ${items.length}`}
                         >
-                            <SmartImage
-                                asset={m.asset}
+                            <Still
+                                item={m}
                                 sizes="100vw"
                                 target={1080}
                                 priority={i === 0}
                                 alt={i === 0 ? title : (m.caption ?? "")}
                                 className="size-full"
                             />
-                            {m.asset.kind === "video" && <VideoBadge />}
+                            {isVideo(m) && <VideoBadge />}
                         </button>
                     ))}
                 </div>
@@ -86,7 +107,7 @@ export function Gallery({ items, title }: { items: GalleryItem[]; title: string 
             >
                 {tiles.map((m, i) => (
                     <button
-                        key={m.asset.id}
+                        key={m.id}
                         type="button"
                         onClick={() => setOpen(i)}
                         className={`group relative overflow-hidden bg-sbr-blue-50 focus-visible:z-10 ${
@@ -96,10 +117,10 @@ export function Gallery({ items, title }: { items: GalleryItem[]; title: string 
                                     : "row-span-2"
                                 : ""
                         } ${tiles.length === 1 ? "col-span-2" : ""}`}
-                        aria-label={`Ver ${m.asset.kind === "video" ? "video" : "foto"} ${i + 1} de ${items.length}`}
+                        aria-label={`Ver ${isVideo(m) ? "video" : "foto"} ${i + 1} de ${items.length}`}
                     >
-                        <SmartImage
-                            asset={m.asset}
+                        <Still
+                            item={m}
                             sizes={i === 0 ? "(min-width: 1280px) 640px, 50vw" : "320px"}
                             target={i === 0 ? 1600 : 480}
                             priority={i === 0}
@@ -107,7 +128,7 @@ export function Gallery({ items, title }: { items: GalleryItem[]; title: string 
                             className="size-full transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.03]"
                         />
                         <span className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/10" />
-                        {m.asset.kind === "video" && <VideoBadge />}
+                        {isVideo(m) && <VideoBadge />}
                     </button>
                 ))}
                 <button
@@ -242,18 +263,18 @@ function Lightbox({
                     >
                         {items.map((m, i) => (
                             <div
-                                key={m.asset.id}
+                                key={m.id}
                                 className="grid min-h-0 place-items-center px-2 sm:px-20"
                             >
-                                {m.asset.kind === "video" ? (
+                                {isVideo(m) ? (
                                     <LightboxVideo
-                                        asset={m.asset}
+                                        asset={m.asset!}
                                         active={i === current}
                                         near={Math.abs(i - current) <= 1}
                                     />
                                 ) : (
                                     <img
-                                        src={stillSrc(m.asset, 2400)}
+                                        src={fullSrc(m, 2400)}
                                         alt={m.caption || `${title} — foto ${i + 1}`}
                                         loading={Math.abs(i - current) <= 1 ? "eager" : "lazy"}
                                         className="max-h-full max-w-full select-none rounded-lg object-contain"
@@ -287,7 +308,7 @@ function Lightbox({
                     <div className="snap-row auto-cols-[64px] justify-center gap-2 px-4 py-4">
                         {items.map((m, i) => (
                             <button
-                                key={m.asset.id}
+                                key={m.id}
                                 type="button"
                                 onClick={() => {
                                     setCurrent(i);
@@ -297,16 +318,16 @@ function Lightbox({
                                     });
                                 }}
                                 className={`relative aspect-square overflow-hidden rounded-md transition-[opacity,box-shadow] ${i === current ? "opacity-100 ring-2 ring-white" : "opacity-50 hover:opacity-80"}`}
-                                aria-label={`${m.asset.kind === "video" ? "Video" : "Foto"} ${i + 1}`}
+                                aria-label={`${isVideo(m) ? "Video" : "Foto"} ${i + 1}`}
                                 aria-current={i === current}
                             >
                                 <img
-                                    src={stillSrc(m.asset, 480)}
+                                    src={fullSrc(m, 480)}
                                     alt=""
                                     className="size-full object-cover"
                                     loading="lazy"
                                 />
-                                {m.asset.kind === "video" && (
+                                {isVideo(m) && (
                                     <Play className="absolute inset-0 m-auto size-4 fill-white text-white" />
                                 )}
                             </button>

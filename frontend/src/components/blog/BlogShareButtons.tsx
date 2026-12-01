@@ -49,11 +49,11 @@ export function BlogShareButtons({ url, title }: Props) {
     };
 
     const btnBase =
-        "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors";
+        "pressable inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold";
 
     return (
-        <div className="flex flex-wrap items-center gap-2 pt-6 border-t border-outline-variant/20">
-            <span className="text-xs font-semibold text-outline uppercase tracking-wider mr-1">
+        <div className="mt-12 flex flex-wrap items-center gap-2 border-t border-line pt-6">
+            <span className="mr-1 text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">
                 Compartir
             </span>
 
@@ -61,17 +61,17 @@ export function BlogShareButtons({ url, title }: Props) {
             <button
                 type="button"
                 onClick={handleCopy}
-                className={`${btnBase} border border-outline-variant/30 bg-surface-container-lowest text-on-surface hover:bg-surface-container`}
+                className={`${btnBase} border border-line bg-white text-ink hover:bg-canvas`}
                 title="Copiar enlace"
             >
                 {copied ? (
                     <>
-                        <Check className="size-3.5 text-sbr-green-dark" />
-                        <span className="text-sbr-green-dark">Copiado</span>
+                        <Check className="size-4 text-sbr-green-ink" />
+                        <span className="text-sbr-green-ink">Copiado</span>
                     </>
                 ) : (
                     <>
-                        <Copy className="size-3.5" />
+                        <Copy className="size-4" />
                         Copiar enlace
                     </>
                 )}
@@ -83,10 +83,10 @@ export function BlogShareButtons({ url, title }: Props) {
                 href={`https://wa.me/?text=${encodedTitle}%20${encodedUrl}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`${btnBase} bg-[#25D366] text-white hover:bg-[#22c55e]`}
+                className={`${btnBase} bg-[#25d366] text-white hover:brightness-105`}
                 title="Compartir en WhatsApp"
             >
-                <WhatsAppIcon className="size-3.5" />
+                <WhatsAppIcon className="size-4" />
                 WhatsApp
             </a>
 
@@ -95,10 +95,10 @@ export function BlogShareButtons({ url, title }: Props) {
                 href={`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`${btnBase} bg-[#1877F2] text-white hover:bg-[#1665d8]`}
+                className={`${btnBase} bg-[#1877f2] text-white hover:brightness-110`}
                 title="Compartir en Facebook"
             >
-                <Facebook className="size-3.5" />
+                <Facebook className="size-4" />
                 Facebook
             </a>
 
@@ -107,10 +107,10 @@ export function BlogShareButtons({ url, title }: Props) {
                 href={`https://twitter.com/intent/tweet?text=${encodedTitle}&url=${encodedUrl}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`${btnBase} bg-black text-white hover:bg-neutral-800`}
+                className={`${btnBase} bg-ink text-white hover:bg-sbr-navy`}
                 title="Compartir en X"
             >
-                <XIcon className="size-3.5" />X
+                <XIcon className="size-4" />X
             </a>
         </div>
     );

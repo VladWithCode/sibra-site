@@ -2,25 +2,17 @@ import { PublicLayout } from "@/components/layout/publicLayout";
 import { useUIStore } from "@/stores/uiStore";
 import { createFileRoute } from "@tanstack/react-router";
 import { useLayoutEffect } from "react";
-import { SellingPageTemplate } from "@/components/selling-pages/SellingPageTemplate";
-import { conquistadoresDefaults } from "./-conquistadoresDefaults";
+import { TerrenoLanding } from "@/components/terreno/TerrenoLanding";
+import { conquistadoresPage } from "./-conquistadoresDefaults";
 
 export const Route = createFileRoute("/conquistadores_/")({
     component: RouteComponent,
     head: () => ({
         meta: [
-            { title: "Conquistadores" },
-            {
-                name: "description",
-                content:
-                    "Conoce el desarrollo Conquistadores que SIBRA Inmobiliaria ha hecho en Durango.",
-            },
+            { title: conquistadoresPage.seoTitle },
+            { name: "description", content: conquistadoresPage.seoDescription },
         ],
         links: [
-            {
-                rel: "stylesheet",
-                href: "/conquistadores.css",
-            },
             {
                 rel: "preload",
                 as: "image",
@@ -48,7 +40,7 @@ function RouteComponent() {
                     src="https://www.facebook.com/tr?id=1585549779476712&ev=PageView&noscript=1"
                 />
             </noscript>
-            <SellingPageTemplate data={conquistadoresDefaults} />
+            <TerrenoLanding page={conquistadoresPage} />
         </PublicLayout>
     );
 }

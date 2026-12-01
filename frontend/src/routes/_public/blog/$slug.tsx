@@ -1,232 +1,153 @@
+import { useMemo } from "react";
+import { Link, createFileRoute, notFound } from "@tanstack/react-router";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { ArrowLeft } from "lucide-react";
+import { getPublicBlogPostBySlugOpts } from "@/queries/blog";
+import { HttpError } from "@/queries/httpError";
+import { uploadSrc } from "@/lib/terrenos";
 import { BlogMarkdown, extractToc } from "@/components/blog/BlogMarkdown";
 import { BlogShareButtons } from "@/components/blog/BlogShareButtons";
 import { BlogToC } from "@/components/blog/BlogToC";
-import { LoadingCircles } from "@/components/icons/loadingCircles";
-import { getPublicBlogPostBySlugOpts } from "@/queries/blog";
-import { useUIStore } from "@/stores/uiStore";
-import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { format } from "date-fns";
-import { es } from "date-fns/locale";
-import { ArrowLeft, BookOpen, Calendar, Tag } from "lucide-react";
-import { Suspense, useEffect, useMemo } from "react";
+import { formatPostDate } from "@/components/blog/BlogCard";
+import { SitePage } from "@/components/site/SitePage";
+import { PageHero } from "@/components/site/PageHero";
+import { ClosingBand } from "@/components/site/ClosingBand";
 
 export const Route = createFileRoute("/_public/blog/$slug")({
-    component: RouteComponent,
+    component: ArticlePage,
     loader: async ({ context, params }) => {
-        await context.queryClient.ensureQueryData(
-            getPublicBlogPostBySlugOpts(params.slug),
-        );
+        try {
+            return await context.queryClient.ensureQueryData(
+                getPublicBlogPostBySlugOpts(params.slug),
+            );
+        } catch (err) {
+            if (err instanceof HttpError && err.status === 404) throw notFound();
+            throw err;
+        }
     },
+    head: ({ loaderData }) => ({
+        meta: [
+            {
+                title: loaderData?.post
+                    ? `${loaderData.post.title} | Sibra Inmobiliaria`
+                    : "Blog | Sibra",
+            },
+            { name: "description", content: loaderData?.post?.snippet ?? "" },
+        ],
+    }),
+    pendingComponent: ArticleSkeleton,
+    pendingMs: 150,
 });
 
-function RouteComponent() {
-    return (
-        <Suspense fallback={<BlogPostLoading />}>
-            <BlogPostContent />
-        </Suspense>
-    );
-}
-
-function BlogPostContent() {
+function ArticlePage() {
     const { slug } = Route.useParams();
-    const { data, status, error } = useSuspenseQuery(getPublicBlogPostBySlugOpts(slug));
-    const { setHeaderFloating, setHeaderComplementProps } = useUIStore();
-
-    useEffect(() => {
-        setHeaderFloating(true);
-        setHeaderComplementProps({ complementType: "none" });
-    }, []);
-
-    // Set document title before any early return so hook order is stable
-    useEffect(() => {
-        const title = data?.post?.title;
-        if (title) document.title = `${title} | Sibra Inmobiliaria`;
-        return () => { document.title = "Sibra Inmobiliaria"; };
-    }, [data?.post?.title]);
-
-    if (status === "error") {
-        return <BlogPostError error={error as Error} />;
-    }
-
+    const { data } = useSuspenseQuery(getPublicBlogPostBySlugOpts(slug));
     const { post, content } = data;
-
-    const publishedDate = post.publishedAt
-        ? format(new Date(post.publishedAt), "d 'de' MMMM, yyyy", { locale: es })
-        : null;
-
     const toc = useMemo(() => (content ? extractToc(content) : []), [content]);
+    const date = formatPostDate(post.publishedAt);
+    const meta = [date, post.readingTime > 0 ? `${post.readingTime} min de lectura` : ""]
+        .filter(Boolean)
+        .join(" · ");
+    const url = `${window.location.origin}/blog/${post.slug}`;
+    const hasToc = toc.length >= 2;
 
-    // Build the canonical URL for share buttons
-    const postUrl =
-        typeof window !== "undefined"
-            ? `${window.location.origin}/blog/${post.slug}`
-            : `/blog/${post.slug}`;
-
-    return (
-        <main>
-            {/* ── Hero ────────────────────────────────────────────────────── */}
-            {post.coverImage ? (
-                <section className="relative w-full flex items-end overflow-hidden min-h-[340px] md:min-h-[440px]">
-                    <div className="absolute inset-0 z-0">
-                        <img
-                            src={
-                                post.coverImage.startsWith("/")
-                                    ? post.coverImage
-                                    : `/static/uploads/${post.coverImage}`
-                            }
-                            alt={post.title}
-                            className="w-full h-full object-cover"
-                            loading="eager"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
-                    </div>
-                    <div className="relative z-10 max-w-5xl mx-auto w-full px-6 md:px-12 pb-10 pt-40">
-                        <BackToBlog className="text-white/70 hover:text-white" />
-                        <h1 className="mt-4 text-3xl md:text-5xl font-bold text-white tracking-tight leading-tight max-w-3xl">
-                            {post.title}
-                        </h1>
-                    </div>
-                </section>
-            ) : (
-                <section className="bg-sbr-blue-dark pt-32 pb-10 px-6 md:px-12">
-                    <div className="max-w-5xl mx-auto">
-                        <BackToBlog className="text-white/60 hover:text-white" />
-                        <h1 className="mt-4 text-3xl md:text-5xl font-bold text-white tracking-tight leading-tight max-w-3xl">
-                            {post.title}
-                        </h1>
-                    </div>
-                </section>
-            )}
-
-            {/* ── Article body ────────────────────────────────────────────── */}
-            <section className="bg-surface py-10 px-6 md:px-12">
-                <div className="max-w-5xl mx-auto">
-
-                    {/* Metadata row */}
-                    <div className="flex flex-wrap items-center gap-4 pb-6 border-b border-outline-variant/20 mb-8">
-                        <div className="flex flex-wrap gap-4 text-sm text-on-surface-variant">
-                            {publishedDate && (
-                                <span className="flex items-center gap-1.5">
-                                    <Calendar className="size-4 shrink-0" />
-                                    {publishedDate}
-                                </span>
-                            )}
-                            {post.readingTime > 0 && (
-                                <span className="flex items-center gap-1.5">
-                                    <BookOpen className="size-4 shrink-0" />
-                                    {post.readingTime} min de lectura
-                                </span>
-                            )}
-                        </div>
-                        {post.tags && post.tags.length > 0 && (
-                            <div className="flex flex-wrap gap-2 ml-auto">
-                                {post.tags.map((tag) => (
-                                    <span
-                                        key={tag.id}
-                                        className="inline-flex items-center gap-1 rounded-full border border-sbr-blue/20 bg-primary/5 px-3 py-1 text-xs font-semibold text-sbr-blue"
-                                    >
-                                        <Tag className="size-3" />
-                                        {tag.name}
-                                    </span>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Two-column layout: article + aside ToC on desktop */}
-                    <div className="flex flex-col lg:flex-row gap-10 lg:gap-12 items-start">
-
-                        {/* ── Main article column ──────────────────────── */}
-                        <article className="flex-1 min-w-0">
-                            {/* ToC — mobile only (above content) */}
-                            {toc.length >= 2 && (
-                                <div className="lg:hidden mb-8">
-                                    <BlogToC entries={toc} />
-                                </div>
-                            )}
-
-                            {/* Snippet / lead */}
-                            {post.snippet && (
-                                <p className="text-lg text-on-surface-variant leading-relaxed border-l-4 border-sbr-blue-light pl-4 italic mb-8">
-                                    {post.snippet}
-                                </p>
-                            )}
-
-                            {/* Rendered Markdown content */}
-                            {content ? (
-                                <BlogMarkdown content={content} />
-                            ) : (
-                                <div className="py-12 text-center text-on-surface-variant text-sm">
-                                    Este artículo aún no tiene contenido.
-                                </div>
-                            )}
-
-                            {/* Share buttons */}
-                            <BlogShareButtons url={postUrl} title={post.title} />
-                        </article>
-
-                        {/* ── Sticky aside ToC — desktop only ─────────── */}
-                        {toc.length >= 2 && (
-                            <aside className="hidden lg:block w-64 xl:w-72 shrink-0 sticky top-24 self-start">
-                                <BlogToC entries={toc} />
-                            </aside>
-                        )}
-                    </div>
-                </div>
-            </section>
-        </main>
-    );
-}
-
-function BackToBlog({ className }: { className?: string }) {
-    return (
+    const back = (
         <Link
             to="/blog"
             search={{}}
-            className={`inline-flex items-center gap-1.5 text-sm font-medium transition-colors ${className ?? "text-on-surface-variant hover:text-on-surface"}`}
+            className="pressable inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-white/85 hover:bg-white/10 hover:text-white"
         >
-            <ArrowLeft className="size-4" />
-            Volver al blog
+            <ArrowLeft className="size-4" /> Volver al blog
         </Link>
     );
-}
-
-function BlogPostError({ error }: { error: Error }) {
-    const msg = error?.message ?? "Error desconocido";
-    const isNotFound =
-        msg.toLowerCase().includes("no encontrado") || msg.includes("404");
 
     return (
-        <main className="bg-surface min-h-[60vh] flex items-center justify-center px-6">
-            <div className="max-w-md text-center space-y-4">
-                <BookOpen className="size-12 text-outline/30 mx-auto" />
-                <h1 className="text-2xl font-bold text-on-surface">
-                    {isNotFound ? "Artículo no encontrado" : "Error al cargar el artículo"}
-                </h1>
-                <p className="text-sm text-on-surface-variant">
-                    {isNotFound
-                        ? "El artículo que buscas no existe o no está publicado."
-                        : "Ocurrió un error inesperado. Por favor intenta de nuevo más tarde."}
-                </p>
-                <Link
-                    to="/blog"
-                    search={{}}
-                    className="inline-flex items-center gap-2 mt-2 text-sm font-semibold text-sbr-blue hover:underline"
+        <SitePage hero>
+            {post.coverImage ? (
+                <PageHero
+                    variant="photo"
+                    image={uploadSrc(post.coverImage)}
+                    eyebrow={meta || "Blog"}
+                    title={post.title}
                 >
-                    <ArrowLeft className="size-4" />
-                    Volver al blog
-                </Link>
-            </div>
-        </main>
+                    {back}
+                </PageHero>
+            ) : (
+                <PageHero variant="navy" eyebrow={meta || "Blog"} title={post.title}>
+                    {back}
+                </PageHero>
+            )}
+
+            <section className="bg-white py-14 sm:py-20">
+                <div
+                    className={`mx-auto max-w-7xl px-5 sm:px-8 ${hasToc ? "lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-16" : ""}`}
+                >
+                    <article className={hasToc ? "min-w-0" : "mx-auto max-w-[70ch]"}>
+                        {post.tags?.length > 0 && (
+                            <ul className="mb-8 flex flex-wrap gap-1.5">
+                                {post.tags.map((t) => (
+                                    <li
+                                        key={t.id}
+                                        className="chip bg-sbr-blue-50 text-sbr-blue"
+                                    >
+                                        {t.name}
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                        {hasToc && (
+                            <div className="mb-10 lg:hidden">
+                                <BlogToC entries={toc} collapsible />
+                            </div>
+                        )}
+                        {post.snippet && (
+                            <p className="font-display mb-10 max-w-[60ch] text-[1.375rem] font-medium leading-snug tracking-[-0.01em] text-ink">
+                                {post.snippet}
+                            </p>
+                        )}
+                        {content ? (
+                            <BlogMarkdown content={content} />
+                        ) : (
+                            <p className="py-12 text-center text-ink-3">
+                                Este artículo aún no tiene contenido.
+                            </p>
+                        )}
+                        <BlogShareButtons url={url} title={post.title} />
+                    </article>
+
+                    {hasToc && (
+                        <aside className="hidden lg:block">
+                            <div className="sticky top-28">
+                                <BlogToC entries={toc} />
+                            </div>
+                        </aside>
+                    )}
+                </div>
+            </section>
+
+            <ClosingBand
+                title="¿Te interesa comprar, vender o invertir?"
+                body="Agenda una asesoría con Sibra y encuentra la propiedad ideal para ti."
+                cta={{ to: "/contacto", label: "Contactar a un agente" }}
+            />
+        </SitePage>
     );
 }
 
-function BlogPostLoading() {
+function ArticleSkeleton() {
     return (
-        <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-            <LoadingCircles className="text-sbr-blue" />
-            <p className="text-on-surface-variant text-sm">Cargando artículo…</p>
+        <div className="site" aria-busy="true" aria-label="Cargando artículo">
+            <div className="bg-sbr-navy pb-16 pt-36">
+                <div className="mx-auto max-w-7xl space-y-4 px-5 sm:px-8">
+                    <div className="h-6 w-40 rounded-full bg-white/10" />
+                    <div className="h-14 w-2/3 rounded-lg bg-white/10" />
+                </div>
+            </div>
+            <div className="mx-auto max-w-[70ch] space-y-4 px-5 py-16">
+                {Array.from({ length: 6 }, (_, i) => (
+                    <div key={i} className="skeleton h-4 rounded" />
+                ))}
+            </div>
         </div>
     );
 }

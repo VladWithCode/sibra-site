@@ -28,6 +28,8 @@ export type TerrenoPage = {
     /** Legacy hero upload, used while the page has no encoded hero. */
     heroMedia: string;
     heroMediaType: string;
+    /** Poster of a legacy hero video (static pages only; the API has none). */
+    heroPoster?: string;
     heroTitle: string;
     heroSubtitle: string;
     heroCtaLabel: string;
@@ -40,6 +42,8 @@ export type TerrenoPage = {
     /** Intentionally unused by the redesign: stock photo with "LLAMA YA" baked in. */
     financingImg: string;
     offerPrice: string;
+    /** Unit after the price, e.g. "/ mes" when the price is a monthly payment (static pages only). */
+    offerPriceSuffix?: string;
     offerPeriod: string;
     offerDimensions: string;
     offerFinePrint: string;

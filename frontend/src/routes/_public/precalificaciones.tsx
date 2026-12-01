@@ -1,77 +1,109 @@
-import { InfoForm } from '@/components/contact/InfoForm';
-import { useUIStore } from '@/stores/uiStore';
-import { createFileRoute } from '@tanstack/react-router'
-import { motion } from 'motion/react';
-import { useEffect } from 'react';
+import { createFileRoute } from "@tanstack/react-router";
+import { Building2, Landmark, ShieldCheck } from "lucide-react";
+import { waLink } from "@/lib/siteFormat";
+import { SitePage } from "@/components/site/SitePage";
+import { PageHero, SectionTitle } from "@/components/site/PageHero";
+import { LeadForm, sendContactRequest } from "@/components/site/LeadForm";
+import { Reveal } from "@/components/site/ui";
+import { ClosingBand } from "@/components/site/ClosingBand";
 
-export const Route = createFileRoute('/_public/precalificaciones')({
-    component: RouteComponent,
+export const Route = createFileRoute("/_public/precalificaciones")({
+    component: PrequalifyPage,
     head: () => ({
-        meta: [{
-            title: "Precalificaciones | Sibra Inmobiliaria",
-        }],
-        links: [{
-            rel: "preload",
-            href: "/agent_showcase_4.webp",
-            as: "image",
-            fetchpriority: "high",
-        }],
+        meta: [{ title: "Precalificaciones | Sibra Inmobiliaria" }],
+        links: [
+            {
+                rel: "preload",
+                href: "/agent_showcase_4.webp",
+                as: "image",
+                fetchPriority: "high",
+            },
+        ],
     }),
-})
+});
 
-function RouteComponent() {
-    const { setHeaderFloating, setHeaderComplementProps } = useUIStore();
+const CREDITS = [
+    {
+        icon: Building2,
+        title: "Infonavit",
+        body: "Revisamos tus puntos y el monto al que tienes acceso para que sepas qué casa puedes comprar.",
+    },
+    {
+        icon: ShieldCheck,
+        title: "Fovissste",
+        body: "Si trabajas en el sector público, te orientamos en cada requisito de tu crédito.",
+    },
+    {
+        icon: Landmark,
+        title: "Crédito bancario",
+        body: "Comparamos opciones para que elijas el financiamiento que mejor se ajusta a ti.",
+    },
+];
 
-    useEffect(() => {
-        setHeaderFloating(true);
-        setHeaderComplementProps({ complementType: "none" });
-    }, [])
-
+function PrequalifyPage() {
     return (
-        <main>
-            <section className="relative z-0 h-dvh py-16 sm:py-24 px-6 sm:px-12 lg:px-20 xl:pt-32 xl:pb-52 transistion-[height] duration-100">
-                <div className="absolute z-0 inset-0 w-full h-full bg-[url('/agent_showcase_4.webp')] bg-no-repeat bg-center bg-fixed bg-size-[auto_100%] lg:bg-size-[100%_auto] brightness-70">
-                </div>
-                <div className="absolute z-0 inset-0 bg-surface-bright/8 backdrop-blur-xs"></div>
-                <div className="contents h-full lg:flex lg:items-center lg:gap-40 lg:max-w-7xl mx-auto">
-                    <div className="relative z-10 max-w-2xl xl:max-w-none xl:flex-1 xl:basis-3/5 text-white pt-6 mb-16 mx-auto xl:mx-0">
-                        <motion.span
-                            className="uppercase tracking-[0.1em] text-xs font-semibold block mb-2"
-                            initial={{ opacity: 0, y: 30 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true }}
-                            transition={{ duration: 0.7, delay: 0.1 }}
-                        >Dejanos tus datos y nos pondremos en contacto</motion.span>
-                        <motion.h1
-                            className="text-6xl md:text-7xl font-headline font-extrabold tracking-tight leading-[1.1] text-on-background lg:mb-6 text-shadow-lg"
-                            initial={{ opacity: 0, y: 30 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true }}
-                            transition={{ duration: 0.7 }}
-                        >
-                            Cuentanos sobre tu <span className="text-sbr-green uppercase">expectativa.</span>
-                        </motion.h1>
-                        <p className="hidden xl:block text-lg text-current/80 font-medium max-w-md leading-relaxed text-shadow-lg">
-                            Nuestro equipo de expertos está listo para apoyarte en el proceso de precalificación.
-                        </p>
+        <SitePage hero>
+            <PageHero
+                variant="photo"
+                image="/agent_showcase_4.webp"
+                eyebrow="Precalificaciones"
+                title={
+                    <>
+                        Cuéntanos sobre tu <span className="text-sbr-green">expectativa.</span>
+                    </>
+                }
+                sub="Nuestro equipo está listo para apoyarte en el proceso de precalificación, sin costo."
+                aside={
+                    <LeadForm
+                        title="Precalifícate gratis"
+                        description="Déjanos tus datos y un asesor te explicará tus opciones."
+                        submitLabel="Enviar datos"
+                        send={sendContactRequest("precalificacion")}
+                        fallback={(d) =>
+                            waLink(
+                                "6181941145",
+                                `Hola, soy ${d.name}. Me gustaría precalificarme para un crédito. Mi teléfono: ${d.phone}.`,
+                            )
+                        }
+                    />
+                }
+            />
+
+            <section className="bg-white py-20 sm:py-28">
+                <div className="mx-auto max-w-7xl px-5 sm:px-8">
+                    <Reveal>
+                        <SectionTitle
+                            eyebrow="Financiamiento"
+                            title="Te asesoramos para financiar tu casa"
+                            sub="Trabajamos con los principales esquemas de crédito en México."
+                        />
+                    </Reveal>
+                    <div className="mt-12 grid gap-4 md:grid-cols-3">
+                        {CREDITS.map((c, i) => {
+                            const Icon = c.icon;
+                            return (
+                                <Reveal key={c.title} delay={i * 0.06} className="h-full">
+                                    <article className="flex h-full flex-col rounded-xl bg-canvas p-6 ring-1 ring-line/70">
+                                        <span className="grid size-12 place-items-center rounded-2xl bg-white text-sbr-blue shadow-sm">
+                                            <Icon className="size-6" />
+                                        </span>
+                                        <h3 className="mt-6 text-xl font-bold">{c.title}</h3>
+                                        <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-2">
+                                            {c.body}
+                                        </p>
+                                    </article>
+                                </Reveal>
+                            );
+                        })}
                     </div>
-                    <motion.div
-                        className="relative z-10 xl:flex-1 xl:basis-2/5"
-                        initial={{ opacity: 0, y: 30 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ duration: 0.7, delay: 0.2 }}
-                    >
-                        <div className="relative z-10 max-w-2xl mx-auto">
-                            <InfoForm
-                                formTitle="Dejanos tus datos"
-                                submitLabel="Enviar Datos"
-                                contactType="precalificacion"
-                            />
-                        </div>
-                    </motion.div>
                 </div>
             </section>
-        </main>
-    )
+
+            <ClosingBand
+                title="¿Ya sabes lo que buscas?"
+                body="Explora las propiedades disponibles y agenda una visita con un asesor."
+                cta={{ to: "/propiedades", label: "Ver propiedades" }}
+            />
+        </SitePage>
+    );
 }

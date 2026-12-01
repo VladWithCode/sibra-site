@@ -1,171 +1,228 @@
-import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
-import { Gem, Mountain, Pen } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { Check, Gem, LandPlot, Mountain, PenTool } from "lucide-react";
 import { getTeamMembersOpts, type TTeamMember } from "@/queries/team";
+import { SitePage } from "@/components/site/SitePage";
+import { PageHero, SectionTitle } from "@/components/site/PageHero";
+import { FadeImage, Reveal } from "@/components/site/ui";
+import { ClosingBand } from "@/components/site/ClosingBand";
 
 export const Route = createFileRoute("/_public/nosotros")({
-    component: RouteComponent,
+    component: AboutPage,
+    head: () => ({
+        meta: [{ title: "Acerca de nosotros | Sibra Inmobiliaria" }],
+        links: [
+            {
+                rel: "preload",
+                href: "/acercadenosotrosimg.webp",
+                as: "image",
+                fetchPriority: "high",
+            },
+        ],
+    }),
+    loader: ({ context }) => {
+        context.queryClient.prefetchQuery(getTeamMembersOpts);
+    },
 });
 
-const philosophyItems = [
+const PHILOSOPHY = [
     {
-        icon: Pen,
-        title: "Diseño Intencionado",
-        description:
-            "Cada línea, material y fuente de luz es deliberada. Impulsamos espacios que respiran y funcionan con gracia natural.",
+        icon: PenTool,
+        title: "Diseño intencionado",
+        body: "Cada línea, material y fuente de luz es deliberada. Impulsamos espacios que respiran y funcionan con gracia natural.",
     },
     {
         icon: Gem,
-        title: "La Verdad del Material",
-        description:
-            "Honramos la autenticidad de los materiales. La piedra, la madera y el acero son valorados por sus características innatas, que embellecen con el paso del tiempo.",
+        title: "La verdad del material",
+        body: "Honramos la autenticidad de los materiales. La piedra, la madera y el acero se valoran por sus características, que embellecen con el tiempo.",
     },
     {
         icon: Mountain,
-        title: "Armonía con el Entorno",
-        description:
-            "Un edificio debe dialogar con su entorno. Nuestras propiedades se integran de forma natural con su contexto urbano o natural.",
+        title: "Armonía con el entorno",
+        body: "Un edificio debe dialogar con su entorno. Nuestras propiedades se integran de forma natural con su contexto urbano o natural.",
     },
 ];
 
-function PhilosophyCard({ icon: Icon, title, description }: (typeof philosophyItems)[number]) {
+function AboutPage() {
     return (
-        <div className="bg-surface-container-lowest p-8 rounded-lg transition-transform hover:scale-[1.02] duration-300 flex flex-col items-start border border-outline-variant/15 shadow-[0_32px_64px_rgba(26,28,28,0.04)]">
-            <div className="w-12 h-12 rounded-full bg-primary-fixed flex items-center justify-center mb-6">
-                <Icon className="text-primary" size={22} />
-            </div>
-            <h4 className="text-xl font-semibold mb-3">{title}</h4>
-            <p className="font-body text-on-surface-variant/80 text-sm">{description}</p>
-        </div>
+        <SitePage hero>
+            <PageHero
+                variant="photo"
+                image="/acercadenosotrosimg.webp"
+                eyebrow="Acerca de nosotros"
+                title="Forjando legado."
+                sub="Creamos espacios que trascienden lo funcional, diseñando entornos donde cada detalle eleva el estándar de vida."
+            />
+            <Essence />
+            <Philosophy />
+            <Team />
+            <ClosingBand
+                title="Descubre la colección"
+                body="Explora nuestro portafolio de propiedades, donde el buen diseño se encuentra con la calidad sin concesiones."
+                cta={{ to: "/propiedades", label: "Ver propiedades" }}
+            />
+        </SitePage>
     );
 }
 
-function TeamMemberRow({ name, role, bio, src, reverse }: { name: string; role: string; bio: string; src: string; reverse?: boolean }) {
+function Essence() {
+    const points = [
+        "Estrategias de compra totalmente personalizadas",
+        "Acceso a oportunidades antes de que salgan al mercado",
+        "Acompañamiento legal y financiero de principio a fin",
+    ];
     return (
-        <div className={`flex flex-col gap-8 items-center ${reverse ? "md:flex-row-reverse" : "md:flex-row"}`}>
-            <div className="w-full md:w-1/3 aspect-[3/4] overflow-hidden rounded-lg">
-                <img alt={`${name}, ${role}`} className="w-full h-full object-cover" src={src} />
-            </div>
-            <div className={`w-full md:w-2/3 ${reverse ? "md:pr-8" : "md:pl-8"}`}>
-                <h3 className="text-2xl font-bold mb-1">{name}</h3>
-                <p className="text-on-surface-variant/80 uppercase tracking-widest mb-6">{role}</p>
-                <p className="text-on-surface-variant/60 leading-relaxed max-w-xl">{bio}</p>
-            </div>
-        </div>
-    );
-}
-
-function TeamMembersList() {
-    const { data: teamMembers, isLoading } = useQuery(getTeamMembersOpts);
-
-    if (isLoading) {
-        return <div className="text-center py-8 text-on-surface-variant/60">Cargando...</div>;
-    }
-
-    if (!teamMembers || teamMembers.length === 0) {
-        return null;
-    }
-
-    return (
-        <div className="flex flex-col gap-16">
-            {teamMembers.map((member: TTeamMember, idx: number) => (
-                <TeamMemberRow
-                    key={member.id}
-                    name={member.name}
-                    role={member.role}
-                    bio={member.bio}
-                    src={member.photoUrl}
-                    reverse={idx % 2 === 1}
-                />
-            ))}
-        </div>
-    );
-}
-
-function RouteComponent() {
-    return (
-        <main className="w-full">
-            <section className="relative w-full flex items-end overflow-hidden">
-                <div className="absolute inset-0 z-0">
-                    <img
-                        alt="Cinematic Architectural View"
-                        className="w-full h-full object-cover"
-                        src="/acercadenosotrosimg.webp"
-                        loading="eager"
+        <section className="bg-white py-20 sm:py-28">
+            <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:gap-20">
+                <Reveal>
+                    <SectionTitle
+                        eyebrow="Nuestra esencia"
+                        title="Un compromiso con la solidez del diseño y la poesía del espacio."
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-on-background/80 via-on-background/30 to-transparent"></div>
-                </div>
-                <div className="relative z-10 w-full max-w-7xl mx-auto px-6 md:px-12 xl:px-24 2xl:px-0 pt-60 2xl:pt-80 pb-16 md:pb-24 lg:pb-32">
-                    <h1 className="font-headline text-5xl md:text-7xl font-extrabold text-on-primary tracking-tight mb-4 text-shadow-lg">
-                        Forjando Legado.
-                    </h1>
-                    <p className="font-body text-lg text-outline-variant/80 max-w-xl">
-                        Creamos espacios que trascienden lo funcional, diseñando entornos donde cada detalle eleva el estándar de vida.
-                    </p>
-                </div>
-            </section>
-
-            <section className="bg-surface">
-                <div className="max-w-7xl mx-auto px-6 md:px-12 xl:px-24 2xl:px-0 py-12 md:py-20 lg:py-24">
-                    <div className="max-w-2xl">
-                        <h2 className="text-sm uppercase tracking-[0.2em] text-primary/80 mb-3 font-bold">Nuestra Esencia</h2>
-                        <h3 className="text-3xl md:text-4xl font-semibold leading-tight mb-8">
-                            Un compromiso con la solidez del diseño y la poesía del espacio.
-                        </h3>
-                        <div className="space-y-6 font-body text-on-surface-variant/60 leading-relaxed">
-                            <p>
-                                Desde nuestros inicios, SIBRA ha entendido el mundo inmobiliario no como simples transacciones, sino como la
-                                creación del escenario de la vida. Creemos que la arquitectura tiene la profunda capacidad de moldear la
-                                experiencia humana.
+                    <div className="mt-6 max-w-xl space-y-4 text-lg leading-relaxed text-ink-2">
+                        <p>
+                            Desde nuestros inicios, Sibra ha entendido el mundo inmobiliario no
+                            como simples transacciones, sino como la creación del escenario de
+                            la vida. Creemos que la arquitectura tiene la capacidad de moldear
+                            la experiencia humana.
+                        </p>
+                        <p>
+                            Nuestro portafolio es testimonio de esta convicción: espacios
+                            seleccionados por su calidad, su visión y su valor perdurable.
+                        </p>
+                    </div>
+                    <ul className="mt-8 space-y-3">
+                        {points.map((t) => (
+                            <li key={t} className="flex gap-3">
+                                <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-sbr-green-50 text-sbr-green-ink">
+                                    <Check className="size-3.5" strokeWidth={3} />
+                                </span>
+                                <span className="text-ink">{t}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </Reveal>
+                <Reveal delay={0.08}>
+                    <div
+                        className="grid aspect-[5/4] grid-cols-5 grid-rows-5 gap-3"
+                        aria-hidden
+                    >
+                        <div className="col-span-3 row-span-5 overflow-hidden rounded-xl bg-sbr-blue-50">
+                            <img
+                                src="/hero.webp"
+                                alt=""
+                                loading="lazy"
+                                className="size-full object-cover object-[30%_center]"
+                            />
+                        </div>
+                        <div className="col-span-2 row-span-3 grid place-content-center rounded-xl bg-sbr-green p-6 text-sbr-navy-950">
+                            <p className="font-display text-[clamp(3rem,6vw,5rem)] font-extrabold leading-none tracking-[-0.05em]">
+                                15+
                             </p>
-                            <p>
-                                Nuestro portafolio es testimonio de esta convicción: una colección de espacios seleccionados por su calidad sin
-                                concesiones, su visión innovadora y su valor perdurable. No somos solo desarrolladores; somos guardianes del
-                                entorno que habitamos.
+                            <p className="mt-2 text-xs font-bold uppercase tracking-[0.14em]">
+                                Años de excelencia
+                            </p>
+                        </div>
+                        <div className="col-span-2 row-span-2 flex flex-col justify-end rounded-xl bg-sbr-navy p-5">
+                            <LandPlot className="size-7 text-sbr-green" />
+                            <p className="mt-3 text-sm font-semibold leading-snug text-white">
+                                Durango, Mazatlán y en crecimiento
                             </p>
                         </div>
                     </div>
-                </div>
-            </section>
+                </Reveal>
+            </div>
+        </section>
+    );
+}
 
-            <section className="bg-surface-container-low">
-                <div className="max-w-7xl mx-auto px-6 md:px-12 xl:px-24 2xl:px-0 py-12 md:py-24 lg:py-32">
-                    <h2 className="font-headline text-3xl font-bold mb-12 text-center">La Filosofía del Curador</h2>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                        {philosophyItems.map((item) => (
-                            <PhilosophyCard key={item.title} {...item} />
-                        ))}
-                    </div>
-                </div>
-            </section>
-
-            <section className="bg-surface">
-                <div className="max-w-7xl mx-auto px-6 md:px-12 xl:px-24 2xl:px-0 py-12 md:py-24 lg:py-32">
-                    <h2 className="font-headline text-3xl font-bold mb-16">Los Visionarios</h2>
-                    <TeamMembersList />
-                </div>
-            </section>
-
-            <section className="relative bg-sbr-blue text-on-primary overflow-hidden">
-                <div className="absolute inset-0 opacity-20">
-                    <img
-                        alt="Background Texture"
-                        className="w-full h-full object-cover"
-                        src="https://lh3.googleusercontent.com/aida-public/AB6AXuDnofUE5ZmdN-4Sl_dJobcL1rUM6Njc5N2zWY_qreELYW24OhY7pfFy5Njtth302NWPT44HY_u91hXryLUso1CpGYdyhvvaSfPtY5hRghNYWxUUeCCaqQnp48muyPwWUWD0Sc9xsihINWaWCPm9nexoxxleOmCEAQeezok1b0QUBxHgYGVUbSqLJIkvyFSw68URr9ZF_QNN-pagbMorh70oLWP7kXskaIofoWDK2CNgW6BFYRh02uNJsHLpV_Wan36O0Y_7fgn1T4Y"
+function Philosophy() {
+    return (
+        <section className="bg-canvas py-20 sm:py-28">
+            <div className="mx-auto max-w-7xl px-5 sm:px-8">
+                <Reveal>
+                    <SectionTitle
+                        eyebrow="Filosofía"
+                        title="Lo que guía cada propiedad que elegimos"
                     />
+                </Reveal>
+                <div className="mt-12 grid gap-4 md:grid-cols-3">
+                    {PHILOSOPHY.map((p, i) => {
+                        const Icon = p.icon;
+                        return (
+                            <Reveal key={p.title} delay={i * 0.06} className="h-full">
+                                <article className="flex h-full flex-col rounded-xl bg-white p-6 ring-1 ring-line/70">
+                                    <span className="grid size-12 place-items-center rounded-2xl bg-sbr-blue-50 text-sbr-blue">
+                                        <Icon className="size-6" />
+                                    </span>
+                                    <h3 className="mt-6 text-xl font-bold">{p.title}</h3>
+                                    <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-2">
+                                        {p.body}
+                                    </p>
+                                </article>
+                            </Reveal>
+                        );
+                    })}
                 </div>
-                <div className="relative z-10 max-w-7xl mx-auto px-6 md:px-12 xl:px-24 2xl:px-0 py-16 md:py-24 lg:py-32 flex flex-col items-center text-center">
-                    <h2 className="font-headline text-4xl md:text-5xl font-bold mb-6">Descubre la Colección</h2>
-                    <p className="font-body text-outline-variant/80 mb-10 text-lg max-w-2xl">
-                        Explora nuestro portafolio de propiedades excepcionales, donde el diseño visionario se encuentra con la calidad sin
-                        concesiones.
+            </div>
+        </section>
+    );
+}
+
+function Team() {
+    const { data, isPending } = useQuery(getTeamMembersOpts);
+    const members = [...(data ?? [])].sort((a, b) => a.position - b.position);
+    if (!isPending && members.length === 0) return null;
+    return (
+        <section className="bg-white py-20 sm:py-28">
+            <div className="mx-auto max-w-7xl px-5 sm:px-8">
+                <Reveal>
+                    <SectionTitle eyebrow="Equipo" title="Las personas detrás de Sibra" />
+                </Reveal>
+                <ul className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                    {isPending
+                        ? Array.from({ length: 3 }, (_, i) => (
+                              <li key={i} aria-hidden>
+                                  <div className="skeleton aspect-[4/5] rounded-xl" />
+                                  <div className="skeleton mt-4 h-6 w-1/2 rounded" />
+                              </li>
+                          ))
+                        : members.map((m, i) => <Member key={m.id} member={m} index={i} />)}
+                </ul>
+            </div>
+        </section>
+    );
+}
+
+function Member({ member, index }: { member: TTeamMember; index: number }) {
+    return (
+        <li>
+            <Reveal delay={(index % 3) * 0.06}>
+                <div className="aspect-[4/5] overflow-hidden rounded-xl bg-sbr-blue-50">
+                    {member.photoUrl ? (
+                        <FadeImage
+                            src={member.photoUrl}
+                            alt={`${member.name}, ${member.role}`}
+                            className="size-full"
+                        />
+                    ) : (
+                        <span className="font-display grid size-full place-items-center text-6xl font-bold text-sbr-blue">
+                            {member.name.trim()[0]}
+                        </span>
+                    )}
+                </div>
+                <h3 className="mt-5 text-xl font-bold">{member.name}</h3>
+                {member.role && (
+                    <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-sbr-blue">
+                        {member.role}
                     </p>
-                    <Button className="h-auto bg-gradient-to-br from-sbr-blue to-sbr-blue-light text-on-primary-container px-8 py-4 rounded-md font-label font-medium uppercase tracking-widest text-sm hover:scale-[1.02] transition-transform duration-300">
-                        Ver Propiedades
-                    </Button>
-                </div>
-            </section>
-        </main>
+                )}
+                {member.bio && (
+                    <p className="mt-3 text-[0.9375rem] leading-relaxed text-ink-2">
+                        {member.bio}
+                    </p>
+                )}
+            </Reveal>
+        </li>
     );
 }
