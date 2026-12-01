@@ -1,0 +1,229 @@
+/* ------------------------------------------------------------------
+   Sibra redesign: design tokens and component classes.
+   Ported from the approved reference (sibra-again/src/styles.css).
+
+   Tokens that do not exist in the legacy theme are global. The ones that
+   collide with the legacy/shadcn theme (body font, radii) are applied only
+   inside `.site`, so the panel and the pages that were not redesigned keep
+   their look. Every redesigned surface (header, footer, redesigned pages,
+   their portals) carries the `.site` class.
+   ------------------------------------------------------------------ */
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/inter";
+
+@theme {
+    /* Brand primitives (sbr-blue, sbr-blue-light, sbr-green live in index.css) */
+    --color-sbr-navy: #083357;
+
+    /* Derived brand tones */
+    --color-sbr-navy-950: #04192c;
+    --color-sbr-blue-50: #eef2fc;
+    --color-sbr-blue-100: #dde5f8;
+    --color-sbr-green-ink: #00803c; /* AA-safe green for text on white */
+    --color-sbr-green-50: #e6f9ef;
+
+    /* Neutrals, tinted toward the brand navy */
+    --color-canvas: #f5f7fb;
+    --color-line: #e3e8f1;
+    --color-line-strong: #cfd7e6;
+    --color-ink: #0b1a2e;
+    --color-ink-2: #3b4a60;
+    --color-ink-3: #6b7a90;
+
+    --font-display: "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif;
+
+    --shadow-card: 0 1px 2px rgb(8 51 87 / 0.06), 0 8px 24px -12px rgb(8 51 87 / 0.18);
+    --shadow-lift: 0 2px 4px rgb(8 51 87 / 0.06), 0 24px 48px -20px rgb(8 51 87 / 0.32);
+    --shadow-float: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 12px 40px -12px rgb(4 25 44 / 0.35);
+
+    --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Scoped overrides of tokens the legacy theme also defines. Layered so
+   utilities on the same element (text-white, font-display...) still win. */
+@layer base {
+    .site {
+        --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+        --radius-sm: 0.5rem;
+        --radius-md: 0.875rem;
+        --radius-lg: 1.25rem;
+        --radius-xl: 1.75rem;
+
+        font-family: var(--font-sans);
+        color: var(--color-ink);
+        font-feature-settings: "cv11", "ss01";
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
+    }
+    /* Optical tracking: tighter as size grows, never one value for all sizes */
+    .site :is(h1, h2, h3, .display) {
+        font-family: var(--font-display);
+        text-wrap: balance;
+    }
+    .site :is(h1, .display-xl) {
+        letter-spacing: -0.035em;
+        line-height: 1.02;
+    }
+    .site h2 {
+        letter-spacing: -0.025em;
+        line-height: 1.1;
+    }
+    .site h3 {
+        letter-spacing: -0.015em;
+        line-height: 1.25;
+    }
+    .site p {
+        text-wrap: pretty;
+    }
+    .site :focus-visible {
+        outline: 2px solid var(--color-sbr-blue-light);
+        outline-offset: 3px;
+        border-radius: 6px;
+    }
+    .site ::selection {
+        background: var(--color-sbr-blue-100);
+    }
+}
+
+/* Translucent material: chrome floats above scrolling content */
+@utility material {
+    background: rgb(255 255 255 / 0.72);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgb(255 255 255 / 0.6);
+}
+@utility material-dark {
+    background: rgb(4 25 44 / 0.45);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid rgb(255 255 255 / 0.14);
+}
+/* Press feedback lives on pointer-down and is instant */
+@utility pressable {
+    transition:
+        transform 120ms var(--ease-out-soft),
+        background-color 160ms,
+        box-shadow 200ms,
+        color 160ms,
+        border-color 160ms;
+    &:active {
+        transform: scale(0.97);
+    }
+}
+
+@layer components {
+    .btn {
+        @apply pressable inline-flex items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap select-none;
+        min-height: 44px;
+        padding: 0 1.25rem;
+        font-size: 0.9375rem;
+        letter-spacing: -0.005em;
+    }
+    .btn-primary {
+        @apply bg-sbr-blue text-white hover:bg-sbr-blue-light;
+        box-shadow: 0 8px 20px -10px rgb(44 71 160 / 0.7);
+    }
+    .btn-green {
+        @apply bg-sbr-green text-sbr-navy-950 hover:brightness-105;
+        box-shadow: 0 8px 20px -10px rgb(0 191 90 / 0.7);
+    }
+    .btn-ghost {
+        @apply bg-white text-ink border border-line hover:border-line-strong hover:bg-canvas;
+    }
+    .btn-glass {
+        @apply material-dark text-white hover:bg-white/20;
+    }
+
+    .chip {
+        @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold;
+        letter-spacing: 0.01em;
+    }
+    .eyebrow {
+        @apply text-xs font-semibold uppercase text-sbr-blue;
+        letter-spacing: 0.14em;
+    }
+
+    .field {
+        @apply w-full rounded-md border border-line bg-white px-3.5 text-[0.9375rem] text-ink placeholder:text-ink-3;
+        min-height: 48px;
+        transition:
+            border-color 160ms,
+            box-shadow 160ms;
+    }
+    .field:focus {
+        outline: none;
+        border-color: var(--color-sbr-blue-light);
+        box-shadow: 0 0 0 4px rgb(63 95 201 / 0.15);
+    }
+
+    .skeleton {
+        background: linear-gradient(100deg, #e9edf4 30%, #f4f6fa 50%, #e9edf4 70%);
+        background-size: 300% 100%;
+        animation: shimmer 1.4s linear infinite;
+    }
+
+    /* Native momentum scrolling + snap: flicks project to the nearest card for free */
+    .snap-row {
+        display: grid;
+        grid-auto-flow: column;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+    .snap-row::-webkit-scrollbar {
+        display: none;
+    }
+    .snap-row > * {
+        scroll-snap-align: start;
+    }
+
+    /* Edge fade where floating chrome meets scrolling content, instead of a hard divider */
+    .scroll-edge {
+        mask-image: linear-gradient(to bottom, black calc(100% - 12px), transparent);
+    }
+}
+
+@keyframes shimmer {
+    to {
+        background-position: -150% 0;
+    }
+}
+
+/* Google Maps polish (the reference desaturated Leaflet tiles; with a map ID
+   the basemap colors come from the Cloud map style instead). */
+.site .gm-style {
+    font-family: var(--font-sans);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .site *,
+    .site *::before,
+    .site *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+    }
+    .pressable:active {
+        transform: none;
+    }
+}
+@media (prefers-reduced-transparency: reduce) {
+    .material {
+        background: #fff;
+        backdrop-filter: none;
+    }
+    .material-dark {
+        background: var(--color-sbr-navy);
+        backdrop-filter: none;
+    }
+}
+@media (prefers-contrast: more) {
+    .material,
+    .material-dark {
+        border-color: currentColor;
+    }
+}

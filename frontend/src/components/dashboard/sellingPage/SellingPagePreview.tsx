@@ -1,5 +1,5 @@
-import { SellingPageTemplate } from "@/components/selling-pages/SellingPageTemplate";
-import { mergeSellingPage } from "@/components/selling-pages/normalize";
+import { TerrenoLanding } from "@/components/terreno/TerrenoLanding";
+import { toTerrenoPage } from "@/lib/terrenos";
 import type { TSellingPage } from "@/queries/type";
 import { useDeferredValue, useMemo } from "react";
 import { type SellingPageFormValues, formValuesToApiPage } from "./schema";
@@ -14,10 +14,10 @@ function PreviewInner({
     // Defer to avoid re-rendering the whole template on every keystroke.
     const deferred = useDeferredValue(values);
     const data = useMemo(
-        () => mergeSellingPage(formValuesToApiPage(deferred, basePage)),
+        () => toTerrenoPage(formValuesToApiPage(deferred, basePage)),
         [deferred, basePage],
     );
-    return <SellingPageTemplate data={data} preview />;
+    return <TerrenoLanding page={data} preview />;
 }
 
 /**

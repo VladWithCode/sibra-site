@@ -7,7 +7,9 @@ import {
     type MapProps,
 } from "@vis.gl/react-google-maps";
 const API_KEY = import.meta.env.VITE_MAPS_API_KEY;
-const PROPERTY_LOCATION_ID = import.meta.env.VITE_MAPS_PROPERTY_LOCATION_ID;
+/** False in environments without a Maps key: callers render a fallback instead of a map. */
+export const HAS_MAPS_API = !!API_KEY;
+export const PROPERTY_LOCATION_ID = import.meta.env.VITE_MAPS_PROPERTY_LOCATION_ID;
 
 export function MapsAPIProvider({ children }: { children: React.ReactNode }) {
     // Silently fail if no API key is provided

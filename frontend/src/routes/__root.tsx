@@ -8,6 +8,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { useUIStore } from "@/stores/uiStore";
 import { useEffect } from "react";
 import { PublicLayout } from "@/components/layout/publicLayout";
+import { SiteNotFound } from "@/components/site/NotFound";
 import { usePageTracking } from "@/hooks/usePageTracking";
 import { Button } from "@/components/ui/button";
 
@@ -34,30 +35,16 @@ function RootComponent() {
 }
 
 function GlobalNotFound() {
-    const { setHeaderFloating, setHeaderComplementProps } = useUIStore();
+    const { setHeaderComplementProps } = useUIStore();
 
     useEffect(() => {
-        setHeaderFloating(false);
         setHeaderComplementProps({ complementType: "none" });
     }, []);
 
     return (
         <SidebarProvider defaultOpen={false}>
             <PublicLayout>
-                <main className="flex flex-col items-center justify-center gap-6 xl:gap-12 px-6 py-16 xl:py-36">
-                    <div className="space-y-6">
-                        <p className="text-9xl xl:text-[10rem] font-bold text-muted-foreground text-center">
-                            404
-                        </p>
-                        <h1 className="text-2xl xl:text-3xl text-muted-foreground">La página que buscas no existe</h1>
-                    </div>
-                    <p className="xl:text-lg font-medium text-current/80">
-                        Puedes volver al inicio dando click an botón de abajo.
-                    </p>
-                    <Button className="text-xl text-gray-50 font-semibold bg-sbr-blue" variant="link" asChild size="lg">
-                        <Link to="/" className="py-6 px-12">Volver al inicio</Link>
-                    </Button>
-                </main>
+                <SiteNotFound />
             </PublicLayout>
         </SidebarProvider>
     );

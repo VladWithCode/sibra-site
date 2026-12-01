@@ -1,6 +1,6 @@
 import { useUIStore } from "@/stores/uiStore";
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 
 export const Route = createFileRoute("/_public/propiedades/_listing")({
     component: RouteComponent,
@@ -8,8 +8,9 @@ export const Route = createFileRoute("/_public/propiedades/_listing")({
 
 function RouteComponent() {
     const { setHeaderFloating } = useUIStore();
-    useEffect(() => {
-        setHeaderFloating(false);
+    // The redesigned pages draw their own top offset under the floating header.
+    useLayoutEffect(() => {
+        setHeaderFloating(true);
     }, []);
 
     return (
